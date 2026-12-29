@@ -2,12 +2,26 @@
 
 A website where people in Bangladesh find plumbers, electricians, gas cylinder suppliers and other local services. Guests see provider names. Logged-in users can reveal phone numbers. Users contribute providers, and an admin calls each number before it is published.
 
+## Goal and launch
+
+This site will be deployed for public welfare. The GitHub repository stays private for now. Before making it public, check for secrets and add a license.
+
+1. **[HUMAN]** Start the slow items early: domain, SMS gateway, legal advice on storing phone numbers (Phase 7).
+2. Build the core (Phase 1).
+3. Harden: abuse limits and privacy tests (Phases 2 to 4).
+4. Add Bangla (Phase 5).
+5. Pilot one thana with 50 to 100 verified providers (Phase 6).
+6. Deploy and run the launch check (Phases 7 and 8).
+
+- [ ] **[HUMAN]** Plan the running costs: server, domain and SMS.
+- [ ] **[HUMAN]** Decide who makes the verification calls.
+
 ## How to work with this plan
 
 1. Do one phase at a time, in order. Start with the first phase that has unticked boxes.
 2. Before coding, say which files you will change. Keep changes inside the phase.
 3. Write or update tests with each behavior. Run `python manage.py test` before calling a phase done.
-4. Tick the finished boxes in this file, commit, summarize in a few lines, then **stop and wait for me**.
+4. Tick the finished boxes in this file, commit (never with a co-author line), summarize in a few lines, then **stop and wait for me**.
 5. Tasks marked **[HUMAN]** are mine. Ask me for the result. Do not invent it.
 6. If the code and this plan disagree, tell me before changing either.
 
