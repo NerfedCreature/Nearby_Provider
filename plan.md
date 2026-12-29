@@ -172,7 +172,7 @@ Location is chosen by dropdown: district, then thana or upazila, then area. "Nea
 Do this before the phases below. It is a simple, beginner-friendly page only, with no database or working search yet.
 
 - [x] Django skeleton in `backend/`, placeholder page and CSS in `frontend/`.
-- [x] **[HUMAN]** Export the Figma desktop landing sections to `design/Desktop/`, and their SVGs to `frontend/static/images/Desktop/`. Figma: https://www.figma.com/design/y5Q5JQ4TZiqornCbCQ4TT7/Nearby-Provider-website
+- [x] **[HUMAN]** Export the Figma desktop landing sections to `design/Desktop/`. Only the logo and icons cut from their SVGs are kept, in `frontend/static/images/`. Figma: https://www.figma.com/design/y5Q5JQ4TZiqornCbCQ4TT7/Nearby-Provider-website
 - [x] Build the desktop landing page to match the design.
 
 **Done when:** `/` looks like the Figma desktop landing frame. Other pages and screen sizes wait.
