@@ -1,0 +1,106 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nearby Provider</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+
+  <!-- 1. Navbar -->
+  <header class="navbar container">
+    <a class="logo" href="/">
+      <img src="{% static 'images/logo.svg' %}" alt="">
+      Nearby Provider
+    </a>
+
+    <nav class="menu">
+      <a class="active" href="/">Home</a>
+      <a href="#">Search</a>
+      <a href="#">Add a provider</a>
+    </nav>
+
+    <div class="actions">
+      <div class="language">
+        <button type="button" class="active">English</button>
+        <button type="button" lang="bn">বাংলা</button>
+      </div>
+      <a class="login" href="#">Log in</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- 2. Hero -->
+    <section class="hero container">
+      <h1>Looking for a provider<br>near you?</h1>
+      <div class="hero-row">
+        <a class="find" href="#">Find one</a>
+        <p>Plumbers, electricians, gas cylinder sellers and more, across Bangladesh.</p>
+      </div>
+    </section>
+
+    <!-- 3. Painted wall with category cards -->
+    <section class="wall">
+      <div class="cards container">
+        <a class="card plumber" href="#">
+          <img src="{% static 'images/icon-plumber.svg' %}" alt="">
+          Plumber
+        </a>
+        <a class="card electrician" href="#">
+          <img src="{% static 'images/icon-electrician.svg' %}" alt="">
+          Electrician
+        </a>
+        <a class="card gas" href="#">
+          <img src="{% static 'images/icon-gas.svg' %}" alt="">
+          Gas cylinder
+        </a>
+        <a class="card ac" href="#">
+          <img src="{% static 'images/icon-ac.svg' %}" alt="">
+          AC &amp; fridge
+        </a>
+        <a class="card water" href="#">
+          <img src="{% static 'images/icon-water.svg' %}" alt="">
+          Water filter
+        </a>
+        <a class="card cleaner" href="#">
+          <img src="{% static 'images/icon-cleaner.svg' %}" alt="">
+          Cleaner
+        </a>
+      </div>
+    </section>
+
+    <!-- 4. How numbers work -->
+    <section class="how">
+      <div class="columns container">
+        <div>
+          <h2>Search without an account</h2>
+          <p>Provider names are open to everyone.</p>
+        </div>
+        <div>
+          <h2>Log in to see numbers</h2>
+          <p>Use your phone, Google or email.</p>
+        </div>
+        <div>
+          <h2>We call every number first</h2>
+          <p>People send in numbers. Each one is checked before it goes on the site.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 5. Footer -->
+  <footer class="footer">
+    <div class="container">
+      <span>Nearby Provider</span>
+      <nav>
+        <a href="#">Privacy</a>
+        <a href="#">Terms</a>
+      </nav>
+    </div>
+  </footer>
+
+</body>
+</html>
