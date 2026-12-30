@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Search - Nearby Provider{% endblock %}
+
+{% block content %}
+  <main class="search">
+    <div class="container">
+      <h1>What do you need?</h1>
+
+      <nav class="cards" aria-label="Services">
+        {# On a service page only that service is shown #}
+        {% for card in cards %}
+          {% if not chosen or card.slug == chosen.slug %}
+          <a class="card {{ card.style }}{% if card.slug == chosen.slug %} selected{% endif %}"
+             href="{% url 'service' card.slug %}"
+             {% if card.slug == chosen.slug %}aria-current="true"{% endif %}>
+            {% if card.style %}<img src="{% static 'images/icon-'|add:card.style|add:'.svg' %}?v=2" alt="">{% else %}<span></span>{% endif %}
+            {{ card.name }}
+          </a>
+          {% endif %}
+        {% endfor %}
+      </nav>
+
+      {% if chosen %}
+        <form class="where" id="where" method="get" action="{% url 'service' chosen.slug %}"
+              data-areas-url="{% url 'areas' %}">
+          <p class="question">Where do you need {{ chosen.phrase }}?</p>
+
+          <div class="where-row">
+            <div class="pickers">
+              {% for level in levels %}
+                <div class="picker" data-name="{{ level.name }}" data-heading="{{ level.pattern }}">
+                  <div class="picker-box">
+                    <input type="text" placeholder="{{ level.placeholder }}" aria-label="{{ level.label }}"
+                           autocomplete="off" aria-expanded="true" value="{{ level.selected.name_en }}"
+                           {% if not level.options %}disabled{% endif %}>
+                  </div>
+
+                  <div class="options">
+                    <fieldset>
+                      <legend>{{ level.heading }}</legend>
+                      <div class="places">
+                        {% for area in level.options %}
+                          <label class="place">
+                            <input type="radio" name="{{ level.name }}" value="{{ area.pk }}"{% if area == level.selected %} checked{% endif %}>
+                            <span>{{ area.name_en }}</span>
+                          </label>
+                        {% endfor %}
+                      </div>
+                    </fieldset>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+
+            <button class="search-button" type="submit">Search</button>
+          </div>
+        </form>
+        <script src="{% static 'js/search.js' %}?v=2"></script>
+      {% else %}
+        <p class="hint">Pick a service, then choose your location.</p>
+      {% endif %}
+    </div>
+  </main>
+{% endblock %}

@@ -1,43 +1,13 @@
+{% extends "base.html" %}
 {% load static %}
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Nearby Provider</title>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="{% static 'css/style.css' %}">
-</head>
-<body>
 
-  <!-- 1. Navbar -->
-  <header class="navbar container">
-    <a class="logo" href="/">
-      <img src="{% static 'images/logo.svg' %}" alt="">
-      Nearby Provider
-    </a>
-
-    <nav class="menu">
-      <a class="active" href="/">Home</a>
-      <a href="#">Search</a>
-      <a href="#">Add a provider</a>
-    </nav>
-
-    <div class="actions">
-      <div class="language">
-        <button type="button" class="active">English</button>
-        <button type="button" lang="bn">বাংলা</button>
-      </div>
-      <a class="login" href="#">Log in</a>
-    </div>
-  </header>
-
-  <main>
+{% block content %}
+  <main class="home">
     <!-- 2. Hero -->
     <section class="hero container">
       <h1>Looking for a provider<br>near you?</h1>
       <div class="hero-row">
-        <a class="find" href="#">Find one</a>
+        <a class="find" href="{% url 'search' %}">Find one</a>
         <p>Plumbers, electricians, gas cylinder sellers and more, across Bangladesh.</p>
       </div>
     </section>
@@ -45,28 +15,28 @@
     <!-- 3. Painted wall with category cards -->
     <section class="wall">
       <div class="cards container">
-        <a class="card plumber" href="#">
-          <img src="{% static 'images/icon-plumber.svg' %}" alt="">
+        <a class="card plumber" href="{% url 'service' 'plumber' %}">
+          <img src="{% static 'images/icon-plumber.svg' %}?v=2" alt="">
           Plumber
         </a>
-        <a class="card electrician" href="#">
-          <img src="{% static 'images/icon-electrician.svg' %}" alt="">
+        <a class="card electrician" href="{% url 'service' 'electrician' %}">
+          <img src="{% static 'images/icon-electrician.svg' %}?v=2" alt="">
           Electrician
         </a>
-        <a class="card gas" href="#">
-          <img src="{% static 'images/icon-gas.svg' %}" alt="">
+        <a class="card gas" href="{% url 'service' 'gas-cylinder' %}">
+          <img src="{% static 'images/icon-gas.svg' %}?v=2" alt="">
           Gas cylinder
         </a>
-        <a class="card ac" href="#">
-          <img src="{% static 'images/icon-ac.svg' %}" alt="">
+        <a class="card ac" href="{% url 'service' 'ac-fridge' %}">
+          <img src="{% static 'images/icon-ac.svg' %}?v=2" alt="">
           AC &amp; fridge
         </a>
-        <a class="card water" href="#">
-          <img src="{% static 'images/icon-water.svg' %}" alt="">
+        <a class="card water" href="{% url 'service' 'water-filter' %}">
+          <img src="{% static 'images/icon-water.svg' %}?v=2" alt="">
           Water filter
         </a>
-        <a class="card cleaner" href="#">
-          <img src="{% static 'images/icon-cleaner.svg' %}" alt="">
+        <a class="card cleaner" href="{% url 'service' 'cleaner' %}">
+          <img src="{% static 'images/icon-cleaner.svg' %}?v=2" alt="">
           Cleaner
         </a>
       </div>
@@ -81,7 +51,7 @@
         </div>
         <div>
           <h2>Log in to see numbers</h2>
-          <p>Use your phone, Google or email.</p>
+          <p>Use Google or your email.</p>
         </div>
         <div>
           <h2>We call every number first</h2>
@@ -96,11 +66,9 @@
     <div class="container">
       <span>Nearby Provider</span>
       <nav>
+        <a href="#">Remove my number</a>
         <a href="#">Privacy</a>
-        <a href="#">Terms</a>
       </nav>
     </div>
   </footer>
-
-</body>
-</html>
+{% endblock %}
