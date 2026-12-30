@@ -4,8 +4,9 @@ from pathlib import Path
 
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError, call_command
-from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.db import IntegrityError, connection, transaction
+from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 
 from .models import Area, Category, Provider, ProviderPhone, User
 
@@ -143,3 +144,24 @@ class SearchPageTests(TestCase):
         Category.objects.filter(name_en="Cleaner").update(is_active=False)
         self.assertNotContains(self.client.get("/search/"), "/search/cleaner/")
         self.assertEqual(self.client.get("/search/cleaner/").status_code, 404)
+
+
+class DemoDataTests(TestCase):
+    def run_demo(self, *args):
+        call_command("demo_data", *args, stdout=StringIO())
+
+    def test_refuses_without_debug(self):
+        with self.assertRaises(CommandError):
+            self.run_demo()
+        self.assertFalse(Provider.objects.exists())
+
+    @override_settings(DEBUG=True)
+    def test_adds_once_and_clears_only_demo_rows(self):
+        call_command("load_areas", str(Path(__file__).parent.parent / "data" / "areas.csv"), stdout=StringIO())
+        kept = Provider.objects.create(display_name="Kept")
+        self.run_demo()
+        self.run_demo()
+        self.assertEqual(Provider.objects.count(), 16)
+        self.assertEqual(Provider.objects.published().count(), 12)
+        self.run_demo("--clear")
+        self.assertEqual(list(Provider.objects.all()), [kept])
