@@ -36,6 +36,28 @@ This site will be deployed for public welfare. The GitHub repository stays priva
 7. Secrets come from environment variables. Never commit `.env`, a database file or a real person's number.
 8. Do not run commands on the production server, push to GitHub or send real SMS unless I ask for it in that session.
 
+## Branches
+
+`main` always works. Create a branch only when you start its work, merge it into `main` when tests pass, then delete it.
+
+| Order | Branch | Covers |
+| --- | --- | --- |
+| 1 | `feature/models` | Phase 1: project app, `User`, models, `load_areas` |
+| 2 | `feature/admin-verification` | Phase 1: admin, django-otp, call log |
+| 3 | `feature/search` | Phase 1: search, provider page, dropdowns |
+| 4 | `feature/login` | Phase 1: phone, Google and email login |
+| 5 | `feature/reveal-number` | Phase 1: reveal with limits |
+| 6 | `feature/add-provider` | Phase 1: contribution form |
+| 7 | `feature/report-and-remove` | Phase 1: reports, owner removal, `purge_old` |
+| 8 | `refactor/services-layer` | Phase 2 |
+| 9 | `feature/pages-design` | Phase 3 |
+| 10 | `feature/abuse-protection` | Phase 4 |
+| 11 | `feature/bangla` | Phase 5 |
+| 12 | `feature/real-data` | Phase 6 |
+| 13 | `chore/deployment` | Phase 7 |
+
+Tests for each feature go in the same branch.
+
 ## Stack
 
 | Layer | Choice |
