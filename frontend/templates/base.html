@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Nearby Provider{% endblock %}</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=4">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=8">
 </head>
 <body>
 
@@ -17,15 +17,19 @@
       Nearby Provider
     </a>
 
+    <input type="checkbox" class="menu-check" id="menu-check" aria-label="Menu">
+    <label class="menu-button" for="menu-check"><span></span></label>
+
     <nav class="menu">
       <a {% if page == "home" %}class="active"{% endif %} href="{% url 'landing' %}">Home</a>
       <a {% if page == "search" %}class="active"{% endif %} href="{% url 'search' %}">Search</a>
       <a href="#">Add a provider</a>
+      <a class="menu-login" href="#">Log in</a>
     </nav>
 
     <div class="actions">
       <div class="language">
-        <button type="button" class="active">English</button>
+        <button type="button" class="active" aria-label="English"><span class="long">English</span><span class="short">EN</span></button>
         <button type="button" lang="bn">বাংলা</button>
       </div>
       <a class="login" href="#">Log in</a>
@@ -33,6 +37,17 @@
   </header>
 
   {% block content %}{% endblock %}
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <span>Nearby Provider</span>
+      <nav>
+        <a href="#">Remove my number</a>
+        <a href="#">Privacy</a>
+      </nav>
+    </div>
+  </footer>
 
 </body>
 </html>

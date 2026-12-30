@@ -4,8 +4,9 @@ from pathlib import Path
 
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError, call_command
-from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.db import IntegrityError, connection, transaction
+from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 
 from .models import Area, Category, Provider, ProviderPhone, User
 
@@ -143,3 +144,74 @@ class SearchPageTests(TestCase):
         Category.objects.filter(name_en="Cleaner").update(is_active=False)
         self.assertNotContains(self.client.get("/search/"), "/search/cleaner/")
         self.assertEqual(self.client.get("/search/cleaner/").status_code, 404)
+
+
+class DemoDataTests(TestCase):
+    def run_demo(self, *args):
+        call_command("demo_data", *args, stdout=StringIO())
+
+    def test_refuses_without_debug(self):
+        with self.assertRaises(CommandError):
+            self.run_demo()
+        self.assertFalse(Provider.objects.exists())
+
+    @override_settings(DEBUG=True)
+    def test_adds_once_and_clears_only_demo_rows(self):
+        call_command("load_areas", str(Path(__file__).parent.parent / "data" / "areas.csv"), stdout=StringIO())
+        kept = Provider.objects.create(display_name="Kept")
+        self.run_demo()
+        self.run_demo()
+        self.assertEqual(Provider.objects.count(), 16)
+        self.assertEqual(Provider.objects.published().count(), 12)
+        self.run_demo("--clear")
+        self.assertEqual(list(Provider.objects.all()), [kept])
+
+
+class ResultsTests(TestCase):
+    def setUp(self):
+        self.dhaka = Area.objects.create(name_en="Dhaka", level=Area.Level.DIVISION)
+        self.city = Area.objects.create(name_en="Dhaka City", level=Area.Level.DISTRICT, parent=self.dhaka)
+        self.mirpur = Area.objects.create(name_en="Mirpur", level=Area.Level.THANA, parent=self.city)
+        self.uttara = Area.objects.create(name_en="Uttara", level=Area.Level.THANA, parent=self.city)
+        self.block = Area.objects.create(name_en="Mirpur 10", level=Area.Level.AREA, parent=self.mirpur)
+
+    def add(self, name, area, category="Electrician", status="published"):
+        provider = Provider.objects.create(display_name=name, status=status)
+        provider.categories.add(Category.objects.get(name_en=category))
+        provider.areas.add(area)
+        return provider
+
+    def get(self, **query):
+        query = query or {"division": self.dhaka.pk, "district": self.city.pk, "thana": self.mirpur.pk}
+        return self.client.get("/search/electrician/results/", query)
+
+    def test_published_names_in_the_thana_only(self):
+        self.add("In Mirpur", self.mirpur)
+        self.add("In Mirpur Ten", self.block)
+        self.add("In Uttara", self.uttara)
+        self.add("A Plumber", self.mirpur, category="Plumber")
+        for status in Provider.Status.values:
+            if status != "published":
+                self.add(f"Hidden {status}", self.mirpur, status=status)
+        response = self.get()
+        self.assertContains(response, "Electricians in Mirpur")
+        self.assertContains(response, "2 providers")
+        self.assertEqual([p.display_name for p in response.context["providers"]], ["In Mirpur", "In Mirpur Ten"])
+
+    def test_whole_district(self):
+        self.add("In Uttara", self.uttara)
+        response = self.get(division=self.dhaka.pk, district=self.city.pk)
+        self.assertContains(response, "Electricians in Dhaka City")
+        self.assertContains(response, "1 provider")
+
+    def test_no_phone_number_on_the_page(self):
+        provider = self.add("In Mirpur", self.mirpur)
+        ProviderPhone.objects.create(provider=provider, number=FAKE_NUMBER)
+        with CaptureQueriesContext(connection) as queries:
+            response = self.get()
+        self.assertNotContains(response, FAKE_NUMBER[4:])
+        self.assertFalse([q for q in queries if "providerphone" in q["sql"]])
+
+    def test_nothing_found_and_nothing_chosen(self):
+        self.assertContains(self.get(), "No providers here yet.")
+        self.assertRedirects(self.client.get("/search/electrician/results/"), "/search/electrician/")

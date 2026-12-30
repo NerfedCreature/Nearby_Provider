@@ -1,17 +1,18 @@
+from django.db.models import Q
 from django.http import Http404, JsonResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.utils.text import slugify
 
-from .models import Area, Category
+from .models import Area, Category, Provider
 
-# Card colour and icon name, and the words for "Where do you need ...?"
+# Card colour and icon name, the words for "Where do you need ...?" and the results title
 CARDS = {
-    "plumber": ("plumber", "a plumber"),
-    "electrician": ("electrician", "an electrician"),
-    "gas-cylinder": ("gas", "a gas cylinder"),
-    "ac-fridge": ("ac", "AC or fridge repair"),
-    "water-filter": ("water", "water filter service"),
-    "cleaner": ("cleaner", "a cleaner"),
+    "plumber": ("plumber", "a plumber", "Plumbers"),
+    "electrician": ("electrician", "an electrician", "Electricians"),
+    "gas-cylinder": ("gas", "a gas cylinder", "Gas cylinder sellers"),
+    "ac-fridge": ("ac", "AC or fridge repair", "AC and fridge repair"),
+    "water-filter": ("water", "water filter service", "Water filter services"),
+    "cleaner": ("cleaner", "a cleaner", "Cleaners"),
 }
 
 
@@ -55,20 +56,52 @@ def areas(request):
     return JsonResponse({"areas": [{"id": area.pk, "name": area.name_en} for area in found]})
 
 
-def search(request, service=None):
+def service_cards():
     cards = []
     # pk order keeps the cards in the order of the design.
     for category in Category.objects.filter(is_active=True).order_by("pk"):
         slug = slugify(category.name_en)
-        style, phrase = CARDS.get(slug, ("", "this service"))
-        cards.append({"slug": slug, "name": category.name_en, "style": style, "phrase": phrase})
-    chosen = next((c for c in cards if c["slug"] == service), None)
-    if service and not chosen:
-        raise Http404("No such service.")
+        style, phrase, plural = CARDS.get(slug, ("", "this service", category.name_en))
+        cards.append({
+            "pk": category.pk, "slug": slug, "name": category.name_en,
+            "style": style, "phrase": phrase, "plural": plural,
+        })
+    return cards
 
+
+def find_card(cards, service):
+    card = next((c for c in cards if c["slug"] == service), None)
+    if not card:
+        raise Http404("No such service.")
+    return card
+
+
+def search(request, service=None):
+    cards = service_cards()
     return render(request, "search.html", {
         "page": "search",
         "cards": cards,
-        "chosen": chosen,
+        "chosen": find_card(cards, service) if service else None,
         "levels": location_levels(request.GET),
+    })
+
+
+def results(request, service):
+    """Names only. This page must never load phone numbers."""
+    card = find_card(service_cards(), service)
+    chosen = [level["selected"] for level in location_levels(request.GET) if level["selected"]]
+    if not chosen:
+        return redirect("service", service)
+    area = chosen[-1]  # the smallest place the visitor picked
+
+    # Providers serving this place or anything inside it
+    inside = Q(areas=area) | Q(areas__parent=area) | Q(areas__parent__parent=area) | Q(areas__parent__parent__parent=area)
+    providers = Provider.objects.published().filter(inside, categories=card["pk"]).distinct()
+
+    return render(request, "results.html", {
+        "page": "search",
+        "chosen": card,
+        "area": area,
+        "providers": providers,
+        "query": request.GET.urlencode(),
     })

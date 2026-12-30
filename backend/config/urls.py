@@ -13,4 +13,5 @@ urlpatterns = [
     path("areas/", views.areas, name="areas"),
     path("search/", views.search, name="search"),
     path("search/<slug:service>/", views.search, name="service"),
+    path("search/<slug:service>/results/", views.results, name="results"),
 ]
