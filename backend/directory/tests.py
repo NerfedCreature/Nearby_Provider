@@ -7,7 +7,7 @@ from django.core.management import CommandError, call_command
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 
-from .models import Area, Provider, ProviderPhone, User
+from .models import Area, Category, Provider, ProviderPhone, User
 
 FAKE_NUMBER = "+8801000000001"  # 010 numbers are not issued to anyone
 
@@ -66,19 +66,30 @@ class LoadAreasTests(TestCase):
             call_command("load_areas", str(path), stdout=StringIO())
 
     def test_builds_tree_and_can_run_twice(self):
-        text = "district,thana,area\nDhaka,Mirpur,Mirpur 10\nDhaka,Mirpur,Kazipara\nDhaka,Uttara,\n"
+        text = (
+            "division,district,thana,area\n"
+            "Dhaka,Dhaka City,Mirpur,Mirpur 10\n"
+            "Dhaka,Dhaka City,Mirpur,Kazipara\n"
+            "Dhaka,Gazipur,,\n"
+        )
         self.load(text)
         self.load(text)
-        self.assertEqual(Area.objects.count(), 5)
+        self.assertEqual(Area.objects.count(), 6)
         kazipara = Area.objects.get(name_en="Kazipara")
         self.assertEqual(kazipara.level, Area.Level.AREA)
-        self.assertEqual(kazipara.parent.parent.name_en, "Dhaka")
+        self.assertEqual(kazipara.parent.parent.parent.name_en, "Dhaka")
+        self.assertEqual(Area.objects.get(name_en="Gazipur").level, Area.Level.DISTRICT)
 
     def test_bad_row_loads_nothing(self):
         with self.assertRaises(CommandError):
-            self.load("district,thana,area\nDhaka,Mirpur,\n,Uttara,\n")
+            self.load("division,district,thana,area\nDhaka,Gazipur,,\nDhaka,,Uttara,\n")
         self.assertFalse(Area.objects.exists())
 
     def test_wrong_header(self):
         with self.assertRaises(CommandError):
             self.load("a,b,c\n1,2,3\n")
+
+    def test_shipped_file_loads(self):
+        call_command("load_areas", str(Path(__file__).parent.parent / "data" / "areas.csv"), stdout=StringIO())
+        self.assertEqual(Area.objects.filter(level=Area.Level.DIVISION).count(), 8)
+        self.assertEqual(Area.objects.filter(level=Area.Level.DISTRICT).count(), 65)  # 64 and Dhaka City

@@ -76,6 +76,7 @@ class Category(models.Model):
 
 class Area(models.Model):
     class Level(models.TextChoices):
+        DIVISION = "division", "Division"
         DISTRICT = "district", "District"
         THANA = "thana", "Thana or upazila"
         AREA = "area", "Area"
@@ -90,8 +91,8 @@ class Area(models.Model):
         ordering = ["name_en"]
         constraints = [
             models.UniqueConstraint(fields=["parent", "name_en"], name="area_name_once_per_parent"),
-            # NULL parents never match each other, so districts need their own rule.
-            models.UniqueConstraint(fields=["name_en"], condition=Q(parent__isnull=True), name="district_name_once"),
+            # NULL parents never match each other, so divisions need their own rule.
+            models.UniqueConstraint(fields=["name_en"], condition=Q(parent__isnull=True), name="division_name_once"),
         ]
 
     def __str__(self):
