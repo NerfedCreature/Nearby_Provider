@@ -214,8 +214,8 @@ Do this before the phases below. It is a simple, beginner-friendly page only, wi
 
 **If the folder is empty:** build the items in this order.
 
-- [ ] Project `config`, app `directory`, custom `User`, first migration.
-- [ ] Remaining models, and `load_areas` for a CSV with `district,thana,area`.
+- [x] Project `config`, app `directory`, custom `User`, first migration.
+- [x] Remaining models, and `load_areas` for a CSV with `district,thana,area`.
 - [ ] Admin with django-otp. Run `addstatictoken` for the first admin before enforcing codes, to avoid a lockout.
 - [ ] Search, provider page and dropdown JavaScript.
 - [ ] Login by phone code, Google or email. With `DEBUG` on, print codes instead of sending them. Block staff from this login.
