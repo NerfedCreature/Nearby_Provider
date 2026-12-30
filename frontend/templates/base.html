@@ -1,0 +1,38 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Nearby Provider{% endblock %}</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=4">
+</head>
+<body>
+
+  <!-- Navbar -->
+  <header class="navbar container">
+    <a class="logo" href="{% url 'landing' %}">
+      <img src="{% static 'images/logo.svg' %}" alt="">
+      Nearby Provider
+    </a>
+
+    <nav class="menu">
+      <a {% if page == "home" %}class="active"{% endif %} href="{% url 'landing' %}">Home</a>
+      <a {% if page == "search" %}class="active"{% endif %} href="{% url 'search' %}">Search</a>
+      <a href="#">Add a provider</a>
+    </nav>
+
+    <div class="actions">
+      <div class="language">
+        <button type="button" class="active">English</button>
+        <button type="button" lang="bn">বাংলা</button>
+      </div>
+      <a class="login" href="#">Log in</a>
+    </div>
+  </header>
+
+  {% block content %}{% endblock %}
+
+</body>
+</html>

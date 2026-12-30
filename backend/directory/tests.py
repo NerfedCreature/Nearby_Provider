@@ -7,7 +7,7 @@ from django.core.management import CommandError, call_command
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 
-from .models import Area, Provider, ProviderPhone, User
+from .models import Area, Category, Provider, ProviderPhone, User
 
 FAKE_NUMBER = "+8801000000001"  # 010 numbers are not issued to anyone
 
@@ -66,19 +66,80 @@ class LoadAreasTests(TestCase):
             call_command("load_areas", str(path), stdout=StringIO())
 
     def test_builds_tree_and_can_run_twice(self):
-        text = "district,thana,area\nDhaka,Mirpur,Mirpur 10\nDhaka,Mirpur,Kazipara\nDhaka,Uttara,\n"
+        text = (
+            "division,district,thana,area\n"
+            "Dhaka,Dhaka City,Mirpur,Mirpur 10\n"
+            "Dhaka,Dhaka City,Mirpur,Kazipara\n"
+            "Dhaka,Gazipur,,\n"
+        )
         self.load(text)
         self.load(text)
-        self.assertEqual(Area.objects.count(), 5)
+        self.assertEqual(Area.objects.count(), 6)
         kazipara = Area.objects.get(name_en="Kazipara")
         self.assertEqual(kazipara.level, Area.Level.AREA)
-        self.assertEqual(kazipara.parent.parent.name_en, "Dhaka")
+        self.assertEqual(kazipara.parent.parent.parent.name_en, "Dhaka")
+        self.assertEqual(Area.objects.get(name_en="Gazipur").level, Area.Level.DISTRICT)
 
     def test_bad_row_loads_nothing(self):
         with self.assertRaises(CommandError):
-            self.load("district,thana,area\nDhaka,Mirpur,\n,Uttara,\n")
+            self.load("division,district,thana,area\nDhaka,Gazipur,,\nDhaka,,Uttara,\n")
         self.assertFalse(Area.objects.exists())
 
     def test_wrong_header(self):
         with self.assertRaises(CommandError):
             self.load("a,b,c\n1,2,3\n")
+
+    def test_shipped_file_loads(self):
+        call_command("load_areas", str(Path(__file__).parent.parent / "data" / "areas.csv"), stdout=StringIO())
+        self.assertEqual(Area.objects.filter(level=Area.Level.DIVISION).count(), 8)
+        self.assertEqual(Area.objects.filter(level=Area.Level.DISTRICT).count(), 65)  # 64 and Dhaka City
+
+
+class SearchPageTests(TestCase):
+    def setUp(self):
+        dhaka = self.dhaka = Area.objects.create(name_en="Dhaka", level=Area.Level.DIVISION)
+        city = self.city = Area.objects.create(name_en="Dhaka City", level=Area.Level.DISTRICT, parent=dhaka)
+        Area.objects.create(name_en="Gazipur", level=Area.Level.DISTRICT, parent=dhaka)
+        sylhet = Area.objects.create(name_en="Sylhet", level=Area.Level.DIVISION)
+        Area.objects.create(name_en="Habiganj", level=Area.Level.DISTRICT, parent=sylhet)
+        self.mirpur = Area.objects.create(name_en="Mirpur", level=Area.Level.THANA, parent=city)
+
+    def test_no_service_chosen(self):
+        response = self.client.get("/search/")
+        self.assertContains(response, "Pick a service, then choose your location.")
+        self.assertContains(response, 'href="/search/water-filter/"')
+        self.assertNotContains(response, "Where do you need")
+
+    def names(self, response):
+        return [[area.name_en for area in level["options"]] for level in response.context["levels"]]
+
+    def test_only_divisions_at_first(self):
+        response = self.client.get("/search/electrician/")
+        self.assertContains(response, "Where do you need an electrician?")
+        self.assertNotContains(response, "Plumber")
+        self.assertEqual(self.names(response), [["Dhaka", "Sylhet"], [], []])
+
+    def test_choices_fill_the_next_dropdown_and_are_kept(self):
+        query = {"division": self.dhaka.pk, "district": self.city.pk, "thana": self.mirpur.pk}
+        response = self.client.get("/search/electrician/", query)
+        self.assertEqual(self.names(response)[1:], [["Dhaka City", "Gazipur"], ["Mirpur"]])
+        self.assertEqual(response.context["levels"][2]["selected"], self.mirpur)
+
+    def test_areas_json(self):
+        response = self.client.get("/areas/", {"parent": self.city.pk})
+        self.assertEqual(response.json(), {"areas": [{"id": self.mirpur.pk, "name": "Mirpur"}]})
+        for bad in ["", "abc", "9" * 30]:
+            self.assertEqual(self.client.get("/areas/", {"parent": bad}).json(), {"areas": []})
+
+    def test_unknown_service_is_not_found(self):
+        self.assertEqual(self.client.get("/search/nope/").status_code, 404)
+
+    def test_district_of_another_division_is_ignored(self):
+        sylhet = Area.objects.get(name_en="Sylhet")
+        response = self.client.get("/search/electrician/", {"division": sylhet.pk, "district": self.city.pk})
+        self.assertIsNone(response.context["levels"][1]["selected"])
+
+    def test_inactive_category_is_hidden(self):
+        Category.objects.filter(name_en="Cleaner").update(is_active=False)
+        self.assertNotContains(self.client.get("/search/"), "/search/cleaner/")
+        self.assertEqual(self.client.get("/search/cleaner/").status_code, 404)
