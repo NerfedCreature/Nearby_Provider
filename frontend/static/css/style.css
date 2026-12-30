@@ -12,6 +12,9 @@
   padding: 0;
 }
 
+/* Keep room for the scrollbar, so short and long pages line up */
+html { scrollbar-gutter: stable; }
+
 body {
   font-family: "Anek Bangla", system-ui, sans-serif;
   color: var(--dark);
@@ -170,7 +173,7 @@ a {
 .footer a { text-decoration: underline; }
 
 /* Search page */
-.search { min-height: calc(100vh - 84px); background: var(--pale); padding: 40px 0 64px; }
+.search { min-height: calc(100vh - 84px - 80px); /* navbar and footer */ background: var(--pale); padding: 40px 0 64px; }
 .search h1 { font-size: 64px; font-weight: 800; line-height: 68px; margin-bottom: 28px; }
 .search .cards { padding: 0; }
 .search .container > .cards { max-width: none; }
@@ -250,3 +253,46 @@ a {
 .search .card:hover { transform: translateY(-6px); box-shadow: 0 10px 20px rgb(10 46 38 / 25%); }
 .search .picker:hover:not(:has(input:disabled)) { box-shadow: 0 6px 16px rgb(10 46 38 / 18%); }
 .search-button:hover { filter: brightness(0.92); transform: translateY(-2px); box-shadow: 0 6px 14px rgb(10 46 38 / 25%); }
+
+/* Results list */
+.results-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 24px; }
+.search .results-head h1 { margin-bottom: 10px; }
+.results-head p { font-size: 20px; }
+.results-actions { display: flex; gap: 12px; }
+
+.outline-button,
+.yellow-button {
+  padding: 0 22px;
+  border: 2px solid var(--dark);
+  border-radius: 12px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 44px;
+  transition: transform 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+.yellow-button { border-color: var(--yellow); background: var(--yellow); }
+.outline-button:hover,
+.yellow-button:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgb(10 46 38 / 20%); }
+
+.results { margin-top: 36px; border-top: 2px solid var(--dark); list-style: none; }
+.results li { border-bottom: 2px solid var(--dark); }
+.results a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 76px;
+  font-size: 26px;
+  font-weight: 700;
+  text-decoration: underline;
+  transition: background-color 0.15s, padding 0.15s;
+}
+.results a::after {
+  content: "";
+  width: 11px;
+  height: 11px;
+  margin-right: 4px;
+  border: solid var(--dark);
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+.results a:hover { padding: 0 12px; background: white; }

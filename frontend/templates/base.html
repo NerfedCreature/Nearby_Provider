@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Nearby Provider{% endblock %}</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=4">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=8">
 </head>
 <body>
 
@@ -33,6 +33,17 @@
   </header>
 
   {% block content %}{% endblock %}
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <span>Nearby Provider</span>
+      <nav>
+        <a href="#">Remove my number</a>
+        <a href="#">Privacy</a>
+      </nav>
+    </div>
+  </footer>
 
 </body>
 </html>

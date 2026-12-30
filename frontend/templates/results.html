@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}{{ chosen.plural }} in {{ area.name_en }} - Nearby Provider{% endblock %}
+
+{% block content %}
+  <main class="search">
+    <div class="container">
+      <div class="results-head">
+        <div>
+          <h1>{{ chosen.plural }} in {{ area.name_en }}</h1>
+          <p>{{ providers|length }} provider{{ providers|length|pluralize }}</p>
+        </div>
+        <div class="results-actions">
+          <a class="outline-button" href="{% url 'service' chosen.slug %}?{{ query }}">Change search</a>
+          <a class="yellow-button" href="#">Log in to see numbers</a>
+        </div>
+      </div>
+
+      {% if providers %}
+        <ul class="results">
+          {% for provider in providers %}
+            {# The provider page is not built yet #}
+            <li><a href="#">{{ provider.display_name }}</a></li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="hint">No providers here yet.</p>
+      {% endif %}
+    </div>
+  </main>
+{% endblock %}

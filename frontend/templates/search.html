@@ -23,7 +23,7 @@
       </nav>
 
       {% if chosen %}
-        <form class="where" id="where" method="get" action="{% url 'service' chosen.slug %}"
+        <form class="where" id="where" method="get" action="{% url 'results' chosen.slug %}"
               data-areas-url="{% url 'areas' %}">
           <p class="question">Where do you need {{ chosen.phrase }}?</p>
 
