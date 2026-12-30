@@ -296,3 +296,91 @@ a {
   transform: rotate(45deg);
 }
 .results a:hover { padding: 0 12px; background: white; }
+
+/* ---------- Smaller screens ---------- */
+.logo, .menu a, .login { white-space: nowrap; }
+.menu-check, .menu-button, .menu-login, .language .short { display: none; }
+
+@media (max-width: 1150px) {
+  .container { padding-left: 32px; padding-right: 32px; }
+  .hero { height: auto; padding-bottom: 40px; }
+  .hero h1 { font-size: 8.5vw; line-height: 0.95; }
+  .cards { grid-template-columns: repeat(3, 1fr); }
+  .columns { gap: 24px; }
+  .places { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* Tablet and phone: the menu goes behind a button */
+@media (max-width: 999px) {
+  .navbar { height: auto; min-height: 72px; flex-wrap: wrap; justify-content: flex-start; column-gap: 12px; }
+  .logo { margin-right: auto; }
+  .actions .login { display: none; }
+
+  .menu-check { display: block; position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .menu-button { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; cursor: pointer; }
+  .menu-check:focus-visible + .menu-button { outline: 2px solid var(--green); }
+
+  /* Three lines, or a cross while the menu is open */
+  .menu-button span,
+  .menu-button span::before,
+  .menu-button span::after { display: block; width: 22px; height: 2px; background: var(--dark); }
+  .menu-button span { position: relative; }
+  .menu-button span::before, .menu-button span::after { content: ""; position: absolute; left: 0; }
+  .menu-button span::before { top: -7px; }
+  .menu-button span::after { top: 7px; }
+  .menu-check:checked + .menu-button span { background: transparent; }
+  .menu-check:checked + .menu-button span::before { top: 0; transform: rotate(45deg); }
+  .menu-check:checked + .menu-button span::after { top: 0; transform: rotate(-45deg); }
+
+  .actions { order: 0; }
+  .menu-button { order: 1; }
+  .menu { order: 2; display: none; width: 100%; flex-direction: column; align-items: stretch; padding-bottom: 16px; }
+  .menu-check:checked ~ .menu { display: flex; }
+  .menu a { line-height: 48px; }
+  .menu .menu-login { display: block; background: var(--yellow); text-align: center; font-weight: 700; }
+
+  .search, .home { min-height: 0; }
+}
+
+/* Phone */
+@media (max-width: 700px) {
+  .container { padding-left: 16px; padding-right: 16px; }
+  .navbar { column-gap: 8px; }
+  .logo { gap: 6px; font-size: 17px; }
+  .logo img { height: 24px; width: auto; }
+  .language { padding: 3px; }
+  .language button { height: 32px; padding: 0 8px; font-size: 15px; }
+  .language .long { display: none; }
+  .language .short { display: inline; }
+
+  .hero { padding-top: 24px; padding-bottom: 24px; }
+  .hero h1 { font-size: clamp(36px, 12vw, 64px); }
+  .hero h1 br { display: none; }
+  .hero-row { flex-direction: column-reverse; align-items: stretch; gap: 16px; margin-top: 20px; }
+  .find { width: 100%; line-height: 60px; font-size: 28px; }
+  .hero-row p { font-size: 18px; line-height: 26px; }
+
+  .cards { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .card { height: 172px; padding: 14px; font-size: 20px; }
+  .columns { grid-template-columns: 1fr; padding-top: 32px; padding-bottom: 32px; }
+  .columns h2 { font-size: 24px; }
+  .columns p { font-size: 18px; line-height: 26px; }
+
+  .footer .container { height: auto; flex-direction: column; align-items: flex-start; gap: 12px; padding-top: 24px; padding-bottom: 24px; }
+
+  .search { padding: 24px 0 40px; }
+  .search h1 { font-size: 36px; line-height: 40px; margin-bottom: 20px; }
+  .where { margin-top: 28px; }
+  .question { font-size: 22px; line-height: 28px; }
+  .pickers, .search-button { width: 100%; }
+  .picker-box input { font-size: 17px; padding-left: 14px; padding-right: 48px; text-overflow: ellipsis; }
+  .options { padding: 12px; }
+  .places { grid-template-columns: repeat(2, 1fr); }
+
+  .results-head { flex-direction: column; align-items: stretch; gap: 16px; }
+  .search .results-head h1 { margin-bottom: 6px; }
+  .results-actions { flex-direction: column-reverse; text-align: center; }
+  .results { margin-top: 24px; }
+  .results a { height: auto; min-height: 64px; gap: 12px; padding-top: 8px; padding-bottom: 8px; font-size: 20px; }
+  .results a::after { flex-shrink: 0; }
+}
