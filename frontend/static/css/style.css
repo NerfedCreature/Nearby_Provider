@@ -304,6 +304,48 @@ main { flex: 1; }
 }
 .results a:hover { padding: 0 12px; background: white; }
 
+/* No results: a big message in the middle of the space that is left */
+.no-results { display: flex; }
+.no-results .container { display: flex; flex-direction: column; }
+.empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 40px 0; text-align: center; }
+.empty span { font-size: 112px; line-height: 1; }
+.empty p { max-width: 800px; font-size: 48px; font-weight: 800; line-height: 52px; }
+
+/* Provider page */
+.provider { background: var(--pale); padding-bottom: 64px; }
+.back { padding-top: 10px; padding-bottom: 17px; font-size: 18px; font-weight: 600; line-height: 28px; }
+.back a { text-decoration: underline; }
+.back a::before { content: ""; display: inline-block; width: 11px; height: 11px; margin: 0 10px 0 4px; border: solid var(--dark); border-width: 0 0 2px 2px; transform: rotate(45deg); }
+
+.banner .container { display: flex; align-items: center; justify-content: space-between; gap: 32px; min-height: 358px; padding-top: 40px; padding-bottom: 40px; }
+.banner h1 { font-size: 104px; font-weight: 800; line-height: 99px; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.banner p { margin-top: 18px; font-size: 27px; font-weight: 700; line-height: 34px; }
+.banner img { flex-shrink: 0; width: 240px; height: 250px; }
+
+.number-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 76px; margin: 52px 0 44px; }
+.number { font-size: 84px; font-weight: 800; line-height: 76px; letter-spacing: -0.01em; white-space: nowrap; }
+.number-hint { font-size: 28px; font-weight: 600; line-height: 36px; }
+.big-button {
+  display: block;
+  flex-shrink: 0;
+  width: 260px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--yellow);
+  color: var(--dark);
+  font: 700 36px/76px "Anek Bangla", sans-serif;
+  text-align: center;
+  cursor: pointer;
+}
+.big-button:hover { filter: brightness(0.92); }
+.big-button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+
+.facts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 48px; font-size: 20px; line-height: 29px; }
+.facts div { padding-top: 12px; border-top: 2px solid var(--dark); }
+.facts dt { margin-bottom: 2px; color: var(--green); font-size: 18px; font-weight: 600; }
+.report { margin-top: 32px; font-size: 18px; font-weight: 600; }
+.report a { text-decoration: underline; }
+
 /* Log out button in the navbar */
 .logout {
   width: 100px;
@@ -390,6 +432,10 @@ dialog.login-box { position: fixed; max-height: calc(100% - 32px); overflow-y: a
   .cards { grid-template-columns: repeat(3, 1fr); }
   .columns { gap: 24px; }
   .places { grid-template-columns: repeat(3, 1fr); }
+  .banner h1 { font-size: 8.5vw; line-height: 0.95; }
+  .banner img { width: 180px; height: 188px; }
+  .number { font-size: 7vw; }
+  .facts { gap: 24px; }
 }
 
 /* Tablet and phone: the menu goes behind a button */
@@ -458,6 +504,21 @@ dialog.login-box { position: fixed; max-height: calc(100% - 32px); overflow-y: a
   .picker-box input { font-size: 17px; padding-left: 14px; padding-right: 48px; text-overflow: ellipsis; }
   .options { padding: 12px; }
   .places { grid-template-columns: repeat(2, 1fr); }
+
+  .provider { padding-bottom: 40px; }
+  .back { padding-top: 6px; padding-bottom: 8px; }
+  .banner .container { flex-direction: column-reverse; align-items: flex-start; justify-content: flex-end; gap: 16px; min-height: 0; padding-top: 28px; padding-bottom: 28px; }
+  .banner h1 { font-size: clamp(36px, 12vw, 52px); line-height: 1; }
+  .banner p { margin-top: 12px; }
+  .banner img { width: 96px; height: 100px; }
+  .number-row { flex-direction: column; align-items: stretch; gap: 16px; margin: 32px 0 28px; }
+  .number { font-size: clamp(32px, 11.5vw, 48px); line-height: 1.1; }
+  .number-hint { font-size: 20px; line-height: 28px; }
+  .big-button { width: 100%; }
+  .facts { grid-auto-flow: row; }
+
+  .empty span { font-size: 80px; }
+  .empty p { font-size: 30px; line-height: 34px; }
 
   .login-box { padding: 24px 20px; }
   .login-close { top: 18px; right: 12px; }

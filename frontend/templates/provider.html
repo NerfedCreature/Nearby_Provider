@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ provider.display_name }} - Nearby Provider{% endblock %}
+
+{% block content %}
+  <main class="provider">
+    <p class="back container"><a href="{{ back_url }}">{{ back_text }}</a></p>
+
+    <section class="banner {{ card.style }}">
+      <div class="container">
+        <div>
+          <h1>{{ provider.display_name }}</h1>
+          {% if card %}<p>{{ card.single }}{% if place %} in {{ place.name_en }}{% endif %}</p>{% endif %}
+        </div>
+        {% if card.style %}<img src="{% static 'images/icon-' %}{{ card.style }}.svg?v=2" alt="">{% endif %}
+      </div>
+    </section>
+
+    <div class="container">
+      <!-- The number is only here after a logged-in user presses "Show number" -->
+      <div class="number-row">
+        {% if number %}
+          <p class="number">{{ number_text }}</p>
+          <a class="big-button" href="tel:{{ number }}">Call</a>
+        {% elif error %}
+          <p class="number-hint" role="alert">{{ error }}</p>
+        {% elif user.is_authenticated %}
+          <p class="number-hint">You can see 10 numbers a day.</p>
+          <form method="post" action="{% url 'reveal' provider.public_id %}{% if query %}?{{ query }}{% endif %}">
+            {% csrf_token %}
+            <button class="big-button">Show number</button>
+          </form>
+        {% else %}
+          <p class="number-hint">Log in to see the phone number.</p>
+          <a class="big-button" href="{% url 'login' %}?next={{ request.get_full_path|urlencode:'' }}" data-login>Log in</a>
+        {% endif %}
+      </div>
+
+      <dl class="facts">
+        {% if provider.shop_address %}
+          <div><dt>Address</dt><dd>{{ provider.shop_address }}</dd></div>
+        {% endif %}
+        {% if categories %}
+          <div><dt>Services</dt><dd>{% for category in categories %}{{ category.name_en }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>
+        {% endif %}
+      </dl>
+
+      {# Reports are not built yet #}
+      <p class="report"><a href="#">Report a wrong number</a></p>
+    </div>
+  </main>
+{% endblock %}

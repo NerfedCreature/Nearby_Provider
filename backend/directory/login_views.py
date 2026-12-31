@@ -11,7 +11,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from . import services
-from .utils import normalize_phone
+from .utils import client_ip, normalize_phone
 
 
 def safe_next(request, url):
@@ -19,14 +19,6 @@ def safe_next(request, url):
     if url and url_has_allowed_host_and_scheme(url, {request.get_host()}, require_https=request.is_secure()):
         return url
     return reverse("landing")
-
-
-def client_ip(request):
-    # In production every request comes from Caddy on this machine, which sets X-Real-IP.
-    ip = request.META.get("REMOTE_ADDR")
-    if ip == "127.0.0.1":
-        ip = request.headers.get("X-Real-IP", ip)
-    return ip
 
 
 def clean_contact(text):
