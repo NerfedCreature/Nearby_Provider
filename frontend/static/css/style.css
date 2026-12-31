@@ -12,10 +12,14 @@
   padding: 0;
 }
 
-/* Keep room for the scrollbar, so short and long pages line up */
-html { scrollbar-gutter: stable; }
+/* Always show the scrollbar, so short and long pages line up */
+html { overflow-y: scroll; }
 
+/* The main part grows, so the footer sits at the bottom of the window on short pages */
 body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
   font-family: "Anek Bangla", system-ui, sans-serif;
   color: var(--dark);
   background: white;
@@ -26,8 +30,11 @@ a {
   text-decoration: none;
 }
 
+main { flex: 1; }
+
 /* Same width and side space for every section (design is 1280px) */
 .container {
+  width: 100%;
   max-width: 1280px;
   margin: 0 auto;
   padding-left: 64px;
@@ -92,7 +99,7 @@ a {
 .login { width: 90px; line-height: 48px; border-radius: 12px; font-size: 18px; }
 
 /* 2. Hero */
-.home { background: var(--pale); }
+.home { display: flex; flex-direction: column; background: var(--pale); }
 .hero { height: 430px; padding-top: 48px; }
 
 .hero h1 {
@@ -143,7 +150,7 @@ a {
 .cleaner     { background: var(--dark); color: var(--yellow); }
 
 /* 4. How numbers work */
-.how { background: var(--green); color: white; }
+.how { flex: 1; background: var(--green); color: white; }
 
 .columns {
   min-height: 232px;
@@ -173,7 +180,7 @@ a {
 .footer a { text-decoration: underline; }
 
 /* Search page */
-.search { min-height: calc(100vh - 84px - 80px); /* navbar and footer */ background: var(--pale); padding: 40px 0 64px; }
+.search { background: var(--pale); padding: 40px 0 64px; }
 .search h1 { font-size: 64px; font-weight: 800; line-height: 68px; margin-bottom: 28px; }
 .search .cards { padding: 0; }
 .search .container > .cards { max-width: none; }
@@ -338,8 +345,6 @@ a {
   .menu-check:checked ~ .menu { display: flex; }
   .menu a { line-height: 48px; }
   .menu .menu-login { display: block; background: var(--yellow); text-align: center; font-weight: 700; }
-
-  .search, .home { min-height: 0; }
 }
 
 /* Phone */
