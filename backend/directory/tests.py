@@ -1,5 +1,6 @@
 import re
 import tempfile
+import uuid
 from datetime import timedelta
 from io import StringIO
 from pathlib import Path
@@ -14,8 +15,8 @@ from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from .models import Area, Category, LoginCode, Provider, ProviderPhone, User
-from .utils import normalize_phone, send_sms
+from .models import Area, Category, LoginCode, PhoneReveal, Provider, ProviderPhone, User
+from .utils import normalize_phone, send_sms, show_phone
 
 FAKE_NUMBER = "+8801000000001"  # 010 numbers are not issued to anyone
 
@@ -224,10 +225,12 @@ class ResultsTests(TestCase):
         name_link = r'<li><a href="/login/\?next=%2Fsearch%2Felectrician%2Fresults%2F[^"]+" data-login>In Mirpur</a>'
         self.assertRegex(self.get().content.decode(), name_link)
         self.client.force_login(User.objects.create_user(email="a@example.com"))
-        self.assertNotContains(self.get(), "data-login")
+        response = self.get()
+        self.assertNotContains(response, "data-login")
+        self.assertContains(response, f'href="/p/{Provider.objects.get().public_id}/?')
 
     def test_nothing_found_and_nothing_chosen(self):
-        self.assertContains(self.get(), "No providers here yet.")
+        self.assertContains(self.get(), "Nobody has submitted an electrician in Mirpur yet")
         self.assertRedirects(self.client.get("/search/electrician/results/"), "/search/electrician/")
 
 
@@ -434,3 +437,101 @@ class GoogleLoginTests(TestCase):
     @override_settings(GOOGLE_CLIENT_ID="")
     def test_not_set_up(self):
         self.assertContains(self.client.post("/login/google/"), "not set up yet")
+
+
+class ProviderPageTests(TestCase):
+    def setUp(self):
+        dhaka = Area.objects.create(name_en="Dhaka", level=Area.Level.DIVISION)
+        city = Area.objects.create(name_en="Dhaka City", level=Area.Level.DISTRICT, parent=dhaka)
+        mirpur = Area.objects.create(name_en="Mirpur", level=Area.Level.THANA, parent=city)
+        self.block = Area.objects.create(name_en="Mirpur 11", level=Area.Level.AREA, parent=mirpur)
+        self.query = f"division={dhaka.pk}&district={city.pk}&thana={mirpur.pk}"
+        self.provider = self.add(1)
+        self.url = f"/p/{self.provider.public_id}/"
+        self.user = User.objects.create_user(email="a@example.com")
+
+    def add(self, number):
+        provider = Provider.objects.create(
+            display_name=f"Test Provider {number}", status="published", shop_address="Main bazar",
+            suggested_area="Secret typed area", verified_at=timezone.now(),
+        )
+        provider.categories.add(Category.objects.get(name_en="Electrician"))
+        provider.areas.add(self.block)
+        ProviderPhone.objects.create(provider=provider, number=f"+8801000{number:06d}", is_primary=True)
+        return provider
+
+    def reveal(self, provider=None):
+        return self.client.post(f"/p/{(provider or self.provider).public_id}/reveal/")
+
+    def test_details_and_link_back(self):
+        response = self.client.get(f"{self.url}?{self.query}&service=electrician")
+        self.assertContains(response, "Electrician in Mirpur")
+        self.assertContains(response, "Main bazar")
+        self.assertNotContains(response, "Secret typed area")
+        self.assertNotContains(response, "last checked")
+        self.assertEqual(response.context["back_text"], "All electricians in Mirpur")
+        self.assertEqual(response.context["back_url"], f"/search/electrician/results/?{self.query}")
+        self.assertEqual(self.client.get(self.url).context["back_url"], "/search/electrician/")
+
+    def test_page_never_loads_the_number(self):
+        for logged_in in [False, True]:
+            if logged_in:
+                self.client.force_login(self.user)
+            with CaptureQueriesContext(connection) as queries:
+                response = self.client.get(self.url)
+            self.assertNotContains(response, "000001")
+            self.assertNotContains(response, "tel:")
+            self.assertFalse([q for q in queries if "providerphone" in q["sql"]])
+
+    def test_guest_cannot_reveal(self):
+        with CaptureQueriesContext(connection) as queries:
+            response = self.reveal()
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response["Location"].startswith("/login/?next=%2Fp%2F"))
+        self.assertFalse([q for q in queries if "providerphone" in q["sql"]])
+        self.assertFalse(PhoneReveal.objects.exists())
+
+    def test_user_sees_the_number_after_pressing_the_button(self):
+        self.client.force_login(self.user)
+        response = self.reveal()
+        self.assertContains(response, "01000-000 001")
+        self.assertContains(response, 'href="tel:+8801000000001"')
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertEqual(PhoneReveal.objects.get().user, self.user)
+        self.assertRedirects(self.client.get(f"{self.url}reveal/"), self.url)
+
+    def test_only_published_providers_have_a_page(self):
+        self.client.force_login(self.user)
+        for status in Provider.Status.values:
+            if status != "published":
+                Provider.objects.update(status=status)
+                self.assertEqual(self.client.get(self.url).status_code, 404)
+                self.assertEqual(self.reveal().status_code, 404)
+        self.assertEqual(self.client.get(f"/p/{uuid.uuid4()}/").status_code, 404)
+
+    def test_ten_providers_a_day_and_reopening_is_free(self):
+        self.client.force_login(self.user)
+        for number in range(2, 11):
+            self.reveal(self.add(number))
+        for _ in range(3):
+            self.assertContains(self.reveal(), "01000-000 001")
+        self.assertEqual(PhoneReveal.objects.count(), 10)
+        extra = self.add(11)
+        response = self.reveal(extra)
+        self.assertContains(response, "10 numbers a day", status_code=429)
+        self.assertNotIn("000 011", response.content.decode())
+        self.assertContains(self.reveal(), "01000-000 001")  # already opened today
+        PhoneReveal.objects.update(created_at=timezone.now() - timedelta(hours=25))
+        self.assertContains(self.reveal(extra), "01000-000 011")
+
+    def test_thirty_providers_a_week(self):
+        self.client.force_login(self.user)
+        for number in range(2, 32):
+            PhoneReveal.objects.create(user=self.user, provider=self.add(number))
+        PhoneReveal.objects.update(created_at=timezone.now() - timedelta(days=3))
+        self.assertContains(self.reveal(), "30 numbers a week", status_code=429)
+        PhoneReveal.objects.update(created_at=timezone.now() - timedelta(days=8))
+        self.assertContains(self.reveal(), "01000-000 001")
+
+    def test_number_format(self):
+        self.assertEqual(show_phone("+8801000407722"), "01000-407 722")

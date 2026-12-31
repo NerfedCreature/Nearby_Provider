@@ -20,6 +20,20 @@ def normalize_phone(text):
     return "+88" + match.group(1) if match else None
 
 
+def show_phone(number):
+    """Turn +8801712345678 into 01712-345 678, as in the design."""
+    local = number.removeprefix("+88")
+    return f"{local[:5]}-{local[5:8]} {local[8:]}"
+
+
+def client_ip(request):
+    # In production every request comes from Caddy on this machine, which sets X-Real-IP.
+    ip = request.META.get("REMOTE_ADDR")
+    if ip == "127.0.0.1":
+        ip = request.headers.get("X-Real-IP", ip)
+    return ip
+
+
 def send_sms(phone, text):
     """With DEBUG=1 the SMS is printed in the runserver window. The real gateway comes in Phase 7."""
     if not settings.DEBUG:

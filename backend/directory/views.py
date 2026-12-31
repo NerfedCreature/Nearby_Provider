@@ -1,18 +1,25 @@
+from urllib.parse import urlencode
+
 from django.db.models import Q
 from django.http import Http404, JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.text import slugify
+from django.views.decorators.cache import never_cache
 
+from . import services
 from .models import Area, Category, Provider
+from .utils import client_ip, show_phone
 
-# Card colour and icon name, the words for "Where do you need ...?" and the results title
+# Card colour and icon name, the words for "Where do you need ...?", the results title
+# and the words for one provider
 CARDS = {
-    "plumber": ("plumber", "a plumber", "Plumbers"),
-    "electrician": ("electrician", "an electrician", "Electricians"),
-    "gas-cylinder": ("gas", "a gas cylinder", "Gas cylinder sellers"),
-    "ac-fridge": ("ac", "AC or fridge repair", "AC and fridge repair"),
-    "water-filter": ("water", "water filter service", "Water filter services"),
-    "cleaner": ("cleaner", "a cleaner", "Cleaners"),
+    "plumber": ("plumber", "a plumber", "Plumbers", "Plumber"),
+    "electrician": ("electrician", "an electrician", "Electricians", "Electrician"),
+    "gas-cylinder": ("gas", "a gas cylinder", "Gas cylinder sellers", "Gas cylinder seller"),
+    "ac-fridge": ("ac", "AC or fridge repair", "AC and fridge repair", "AC and fridge repair"),
+    "water-filter": ("water", "water filter service", "Water filter services", "Water filter service"),
+    "cleaner": ("cleaner", "a cleaner", "Cleaners", "Cleaner"),
 }
 
 
@@ -61,10 +68,10 @@ def service_cards():
     # pk order keeps the cards in the order of the design.
     for category in Category.objects.filter(is_active=True).order_by("pk"):
         slug = slugify(category.name_en)
-        style, phrase, plural = CARDS.get(slug, ("", "this service", category.name_en))
+        style, phrase, plural, single = CARDS.get(slug, ("", "this service", category.name_en, category.name_en))
         cards.append({
             "pk": category.pk, "slug": slug, "name": category.name_en,
-            "style": style, "phrase": phrase, "plural": plural,
+            "style": style, "phrase": phrase, "plural": plural, "single": single,
         })
     return cards
 
@@ -105,3 +112,65 @@ def results(request, service):
         "providers": providers,
         "query": request.GET.urlencode(),
     })
+
+
+def provider_details(request, provider):
+    """Everything on the provider page except the number."""
+    categories = list(provider.categories.filter(is_active=True).order_by("pk"))
+    cards = [card for card in service_cards() if card["pk"] in [c.pk for c in categories]]
+    # The service the visitor searched for, or else the first one
+    card = next((c for c in cards if c["slug"] == request.GET.get("service")), cards[0] if cards else None)
+
+    place = provider.areas.select_related("parent").first()
+    if place and place.level == Area.Level.AREA:
+        place = place.parent  # "Mirpur" reads better than "Mirpur 11"
+
+    # Link back to the list the visitor came from
+    chosen = [level for level in location_levels(request.GET) if level["selected"]]
+    back_url, back_text = reverse("search"), "All services"
+    if card:
+        plural = card["plural"]
+        if plural[1:2].islower():  # keep the capitals in "AC"
+            plural = plural[0].lower() + plural[1:]
+        back_url, back_text = reverse("service", args=[card["slug"]]), f"All {plural}"
+        if chosen:
+            query = urlencode({level["name"]: level["selected"].pk for level in chosen})
+            back_url = reverse("results", args=[card["slug"]]) + "?" + query
+            back_text += f" in {chosen[-1]['selected'].name_en}"
+
+    return {
+        "page": "search",
+        "provider": provider,
+        "categories": categories,
+        "card": card,
+        "place": place,
+        "back_url": back_url,
+        "back_text": back_text,
+        "query": request.GET.urlencode(),
+    }
+
+
+def provider_page(request, public_id):
+    """Public. This page must never load phone numbers."""
+    provider = get_object_or_404(Provider.objects.published(), public_id=public_id)
+    return render(request, "provider.html", provider_details(request, provider))
+
+
+@never_cache
+def reveal(request, public_id):
+    """The provider page with the number, for logged-in users who pressed "Show number"."""
+    provider = get_object_or_404(Provider.objects.published(), public_id=public_id)
+    page_url = reverse("provider", args=[public_id])
+    if request.GET:
+        page_url += "?" + request.GET.urlencode()
+    if not request.user.is_authenticated:
+        return redirect(reverse("login") + "?" + urlencode({"next": page_url}))
+    if request.method != "POST":
+        return redirect(page_url)
+
+    details = provider_details(request, provider)
+    try:
+        number = services.reveal_number(request.user, provider, client_ip(request))
+    except services.RevealError as error:
+        return render(request, "provider.html", {**details, "error": str(error)}, status=429)
+    return render(request, "provider.html", {**details, "number": number, "number_text": show_phone(number)})

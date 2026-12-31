@@ -3,7 +3,7 @@
 {% block title %}{{ chosen.plural }} in {{ area.name_en }} - Nearby Provider{% endblock %}
 
 {% block content %}
-  <main class="search">
+  <main class="search{% if not providers %} no-results{% endif %}">
     <div class="container">
       <div class="results-head">
         <div>
@@ -22,15 +22,17 @@
         <ul class="results">
           {% for provider in providers %}
             {% if user.is_authenticated %}
-              {# The provider page is not built yet #}
-              <li><a href="#">{{ provider.display_name }}</a></li>
+              <li><a href="{% url 'provider' provider.public_id %}?{{ query }}&amp;service={{ chosen.slug }}">{{ provider.display_name }}</a></li>
             {% else %}
               <li><a href="{% url 'login' %}?next={{ request.get_full_path|urlencode:'' }}" data-login>{{ provider.display_name }}</a></li>
             {% endif %}
           {% endfor %}
         </ul>
       {% else %}
-        <p class="hint">No providers here yet.</p>
+        <div class="empty">
+          <span aria-hidden="true">🙁</span>
+          <p>Nobody has submitted {{ chosen.phrase }} in {{ area.name_en }} yet</p>
+        </div>
       {% endif %}
     </div>
   </main>

@@ -1,4 +1,4 @@
-"""Login rules: codes by email or SMS, and Google."""
+"""Rules for login (codes by email or SMS, and Google) and for showing phone numbers."""
 import json
 import secrets
 from datetime import timedelta
@@ -8,18 +8,25 @@ from urllib.request import Request, urlopen
 
 from django.conf import settings
 from django.core.mail import send_mail
+from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 
-from .models import LoginCode, User
+from .models import LoginCode, PhoneReveal, ProviderPhone, User
 from .utils import SmsError, digits_only, send_sms
 
 CODE_LIFETIME = timedelta(minutes=5)
 MAX_TRIES = 5
+REVEALS_PER_DAY = 10
+REVEALS_PER_WEEK = 30
 
 
 class LoginError(Exception):
+    """The message is shown to the visitor."""
+
+
+class RevealError(Exception):
     """The message is shown to the visitor."""
 
 
@@ -150,3 +157,28 @@ def google_user(code, redirect_uri):
     if not profile.get("email") or profile.get("email_verified") is not True:
         raise LoginError("Google has not verified this email address.")
     return user_for(profile["email"].strip().lower())
+
+
+# Phone numbers
+
+@transaction.atomic
+def reveal_number(user, provider, ip):
+    """Return the provider's number and record that this user saw it."""
+    # Lock the user, so clicks at the same moment cannot pass the limit.
+    User.objects.select_for_update().get(pk=user.pk)
+    now = timezone.now()
+    day = PhoneReveal.objects.filter(user=user, created_at__gt=now - timedelta(days=1))
+    week = PhoneReveal.objects.filter(user=user, created_at__gt=now - timedelta(days=7))
+
+    phone = ProviderPhone.objects.filter(provider=provider).order_by("-is_primary", "pk").first()
+    if phone is None:
+        raise RevealError("This provider has no number right now.")
+
+    # Opening the same provider again within 24 hours is free.
+    if not day.filter(provider=provider).exists():
+        if day.values("provider").distinct().count() >= REVEALS_PER_DAY:
+            raise RevealError(f"You can see {REVEALS_PER_DAY} numbers a day. Try again tomorrow.")
+        if week.values("provider").distinct().count() >= REVEALS_PER_WEEK:
+            raise RevealError(f"You can see {REVEALS_PER_WEEK} numbers a week. Try again in a few days.")
+        PhoneReveal.objects.create(user=user, provider=provider, ip=ip)
+    return phone.number
