@@ -6,9 +6,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Nearby Provider{% endblock %}</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=8">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=11">
+  <script src="{% static 'js/login.js' %}?v=1" defer></script>
 </head>
 <body>
+{# Where to return after logging in or out #}
+{% with here=next|default:request.get_full_path %}
 
   <!-- Navbar -->
   <header class="navbar container">
@@ -24,7 +27,15 @@
       <a {% if page == "home" %}class="active"{% endif %} href="{% url 'landing' %}">Home</a>
       <a {% if page == "search" %}class="active"{% endif %} href="{% url 'search' %}">Search</a>
       <a href="#">Add a provider</a>
-      <a class="menu-login" href="#">Log in</a>
+      {% if user.is_authenticated %}
+        <form class="menu-logout" method="post" action="{% url 'logout' %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ here }}">
+          <button class="logout">Log out</button>
+        </form>
+      {% else %}
+        <a class="menu-login" href="{% url 'login' %}?next={{ here|urlencode:'' }}" data-login>Log in</a>
+      {% endif %}
     </nav>
 
     <div class="actions">
@@ -32,7 +43,15 @@
         <button type="button" class="active" aria-label="English"><span class="long">English</span><span class="short">EN</span></button>
         <button type="button" lang="bn">বাংলা</button>
       </div>
-      <a class="login" href="#">Log in</a>
+      {% if user.is_authenticated %}
+        <form method="post" action="{% url 'logout' %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ here }}">
+          <button class="logout">Log out</button>
+        </form>
+      {% else %}
+        <a class="login" href="{% url 'login' %}?next={{ here|urlencode:'' }}" data-login>Log in</a>
+      {% endif %}
     </div>
   </header>
 
@@ -49,5 +68,14 @@
     </div>
   </footer>
 
+  <!-- Login box, opened by login.js. Without JavaScript the links go to /login/ -->
+  {% if not user.is_authenticated and not next %}
+    <dialog class="login-box" id="login-dialog" aria-labelledby="login-title">
+      <button type="button" class="login-close" aria-label="Close"></button>
+      {% include "login_form.html" %}
+    </dialog>
+  {% endif %}
+
+{% endwith %}
 </body>
 </html>

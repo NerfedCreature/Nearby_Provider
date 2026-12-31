@@ -1,7 +1,7 @@
 from django.shortcuts import render
 from django.urls import path
 
-from directory import views
+from directory import login_views, views
 
 
 def landing(request):
@@ -14,4 +14,9 @@ urlpatterns = [
     path("search/", views.search, name="search"),
     path("search/<slug:service>/", views.search, name="service"),
     path("search/<slug:service>/results/", views.results, name="results"),
+    path("login/", login_views.login_page, name="login"),
+    path("login/google/", login_views.google_start, name="google_start"),
+    path("login/google/callback/", login_views.google_callback, name="google_callback"),
+    path("verify/", login_views.verify, name="verify"),
+    path("logout/", login_views.log_out, name="logout"),
 ]
