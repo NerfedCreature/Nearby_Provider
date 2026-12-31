@@ -21,8 +21,12 @@
       {% if providers %}
         <ul class="results">
           {% for provider in providers %}
-            {# The provider page is not built yet #}
-            <li><a href="#">{{ provider.display_name }}</a></li>
+            {% if user.is_authenticated %}
+              {# The provider page is not built yet #}
+              <li><a href="#">{{ provider.display_name }}</a></li>
+            {% else %}
+              <li><a href="{% url 'login' %}?next={{ request.get_full_path|urlencode:'' }}" data-login>{{ provider.display_name }}</a></li>
+            {% endif %}
           {% endfor %}
         </ul>
       {% else %}

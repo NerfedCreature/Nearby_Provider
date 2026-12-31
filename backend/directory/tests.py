@@ -219,6 +219,13 @@ class ResultsTests(TestCase):
         self.assertNotContains(response, FAKE_NUMBER[4:])
         self.assertFalse([q for q in queries if "providerphone" in q["sql"]])
 
+    def test_names_open_the_login_box_for_guests_only(self):
+        self.add("In Mirpur", self.mirpur)
+        name_link = r'<li><a href="/login/\?next=%2Fsearch%2Felectrician%2Fresults%2F[^"]+" data-login>In Mirpur</a>'
+        self.assertRegex(self.get().content.decode(), name_link)
+        self.client.force_login(User.objects.create_user(email="a@example.com"))
+        self.assertNotContains(self.get(), "data-login")
+
     def test_nothing_found_and_nothing_chosen(self):
         self.assertContains(self.get(), "No providers here yet.")
         self.assertRedirects(self.client.get("/search/electrician/results/"), "/search/electrician/")
