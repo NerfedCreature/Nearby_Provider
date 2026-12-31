@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Enter your code - Nearby Provider{% endblock %}
+
+{% block content %}
+  <main class="search login-page">
+    <div class="login-box">
+      <h2>Enter your code</h2>
+      <p>We sent a 6-digit code to <strong>{{ sent_to }}</strong>. It works for 5 minutes.</p>
+      {% if printed %}<p class="login-note">Test mode: nothing was really sent. The code is printed in the server log.</p>{% endif %}
+
+      <form method="post">
+        {% csrf_token %}
+        <label for="code">Code</label>
+        <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required autofocus>
+        {% if error %}<p class="login-error" role="alert">{{ error }}</p>{% endif %}
+        <button class="login-submit">Log in</button>
+      </form>
+
+      <p class="login-note"><a href="{% url 'login' %}?next={{ next|urlencode:'' }}">Send a new code or use another email or number</a></p>
+    </div>
+  </main>
+{% endblock %}

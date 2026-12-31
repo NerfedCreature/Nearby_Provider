@@ -61,6 +61,16 @@ class User(AbstractBaseUser, PermissionsMixin):
         return self.name or f"User {self.pk}"
 
 
+class LoginCode(models.Model):
+    """One login code, sent by email or SMS. Rows older than a day are deleted when a new code is made."""
+    sent_to = models.CharField(max_length=254, db_index=True)  # an email address or +8801XXXXXXXXX
+    code_hash = models.CharField(max_length=64)
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    tries = models.PositiveSmallIntegerField(default=0)
+    used = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+
 class Category(models.Model):
     name_en = models.CharField(max_length=100, unique=True)
     name_bn = models.CharField(max_length=100, blank=True)

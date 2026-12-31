@@ -12,7 +12,9 @@
         </div>
         <div class="results-actions">
           <a class="outline-button" href="{% url 'service' chosen.slug %}?{{ query }}">Change search</a>
-          <a class="yellow-button" href="#">Log in to see numbers</a>
+          {% if not user.is_authenticated %}
+            <a class="yellow-button" href="{% url 'login' %}?next={{ request.get_full_path|urlencode:'' }}" data-login>Log in to see numbers</a>
+          {% endif %}
         </div>
       </div>
 

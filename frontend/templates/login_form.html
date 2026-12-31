@@ -1,0 +1,20 @@
+{% load static %}
+{# Used in the pop-up on every page and on /login/. "here" comes from base.html #}
+<h2 id="login-title">Log in to see phone numbers</h2>
+
+<form method="post" action="{% url 'google_start' %}">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ here }}">
+  <button class="login-google"><img src="{% static 'images/google.svg' %}" alt="">Continue with Google</button>
+</form>
+
+<form method="post" action="{% url 'login' %}">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ here }}">
+  <label for="login-contact">Or use your email or phone number</label>
+  <input id="login-contact" name="contact" value="{{ contact }}" placeholder="you@example.com or 01XXXXXXXXX" maxlength="254" inputmode="email" autocomplete="username" autocapitalize="none" required autofocus>
+  {% if error %}<p class="login-error" role="alert">{{ error }}</p>{% endif %}
+  <button class="login-submit">Send me a code</button>
+</form>
+
+<p class="login-note">After you log in, you return to {% if area %}this list{% else %}the page you were on{% endif %}.</p>

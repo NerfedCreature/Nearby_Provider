@@ -1,14 +1,21 @@
+import re
 import tempfile
+from datetime import timedelta
 from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
+from django.core import mail
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError, call_command
 from django.db import IntegrityError, connection, transaction
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
-from .models import Area, Category, Provider, ProviderPhone, User
+from .models import Area, Category, LoginCode, Provider, ProviderPhone, User
+from .utils import normalize_phone, send_sms
 
 FAKE_NUMBER = "+8801000000001"  # 010 numbers are not issued to anyone
 
@@ -215,3 +222,208 @@ class ResultsTests(TestCase):
     def test_nothing_found_and_nothing_chosen(self):
         self.assertContains(self.get(), "No providers here yet.")
         self.assertRedirects(self.client.get("/search/electrician/results/"), "/search/electrician/")
+
+
+class LoginTests(TestCase):
+    EMAIL = "a@example.com"
+
+    def ask(self, email=EMAIL, next_url="/search/", **extra):
+        return self.client.post("/login/", {"contact": email, "next": next_url}, **extra)
+
+    def code(self):
+        return re.search(r"\b\d{6}\b", mail.outbox[-1].body).group()
+
+    def wrong_code(self):
+        return "000000" if self.code() != "000000" else "111111"
+
+    def enter(self, code):
+        return self.client.post("/verify/", {"code": code})
+
+    def logged_in(self):
+        return "_auth_user_id" in self.client.session
+
+    def test_email_code_logs_in_and_returns_to_the_page(self):
+        self.assertRedirects(self.ask(" A@Example.com "), "/verify/")
+        self.assertEqual(mail.outbox[0].to, [self.EMAIL])
+        self.assertRedirects(self.enter(self.code()), "/search/")
+        self.assertTrue(self.logged_in())
+        self.assertEqual(User.objects.get().email, self.EMAIL)
+
+        # The same person gets the same account next time
+        self.client.post("/logout/")
+        self.ask()
+        self.enter(self.code())
+        self.assertEqual(User.objects.count(), 1)
+
+    def test_bangla_digits_work(self):
+        self.ask()
+        self.enter(self.code().translate(str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")))
+        self.assertTrue(self.logged_in())
+
+    def test_code_is_stored_as_a_hash(self):
+        self.ask()
+        self.assertNotIn(self.code(), LoginCode.objects.get().code_hash)
+
+    def test_code_stops_after_five_wrong_tries(self):
+        self.ask()
+        for _ in range(5):
+            self.assertContains(self.enter(self.wrong_code()), "That code is not right")
+        self.assertContains(self.enter(self.code()), "no longer works")
+        self.assertFalse(self.logged_in())
+
+    def test_code_expires(self):
+        self.ask()
+        LoginCode.objects.update(created_at=timezone.now() - timedelta(minutes=6))
+        self.assertContains(self.enter(self.code()), "no longer works")
+
+    def test_code_works_once_and_only_in_the_same_browser(self):
+        self.ask()
+        other = self.client_class()
+        self.assertRedirects(other.post("/verify/", {"code": self.code()}), "/login/")
+        LoginCode.objects.update(used=True)
+        self.assertContains(self.enter(self.code()), "no longer works")
+
+    def test_three_codes_an_hour_per_email(self):
+        for _ in range(3):
+            self.ask()
+        self.assertContains(self.ask(), "Too many codes")
+        self.assertEqual(len(mail.outbox), 3)
+
+    def test_five_codes_a_day_per_email(self):
+        for _ in range(5):
+            self.ask()
+            LoginCode.objects.update(created_at=timezone.now() - timedelta(hours=2))
+        self.assertContains(self.ask(), "Too many codes")
+
+    def test_ten_codes_an_hour_per_ip(self):
+        for number in range(10):
+            self.ask(f"user{number}@example.com", HTTP_X_REAL_IP="203.0.113.5")
+        self.assertContains(self.ask("new@example.com", HTTP_X_REAL_IP="203.0.113.5"), "Too many codes")
+        self.assertRedirects(self.ask("new@example.com", HTTP_X_REAL_IP="203.0.113.6"), "/verify/")
+
+    @override_settings(CODE_DAILY_CAP=1)
+    def test_daily_cap(self):
+        self.ask()
+        self.assertContains(self.ask("b@example.com"), "Too many codes")
+
+    def test_failed_email_is_not_a_server_error(self):
+        with patch("directory.services.send_mail", side_effect=OSError):
+            self.assertContains(self.ask(), "We couldn&#x27;t send the code. Try again.")
+        self.assertFalse(LoginCode.objects.exists())
+
+    def test_bad_email(self):
+        for bad in ["nope", "a@", "0171234567", "02123456789", "call 01712345678", ""]:
+            self.assertContains(self.ask(bad), "Enter an email address or a mobile number")
+        self.assertFalse(LoginCode.objects.exists())
+
+    def test_staff_get_no_code_and_no_hint(self):
+        User.objects.create_superuser(email=self.EMAIL, password="test-pass-123")
+        self.assertRedirects(self.ask(), "/verify/")
+        self.assertFalse(mail.outbox)
+
+    def test_blocked_user_cannot_finish_login(self):
+        user = User.objects.create_user(email=self.EMAIL)
+        self.ask()
+        user.is_active = False
+        user.save()
+        self.assertContains(self.enter(self.code()), "cannot log in here")
+        self.assertFalse(self.logged_in())
+
+    def test_never_returns_to_another_website(self):
+        for bad in ["https://evil.example/", "//evil.example", "javascript:alert(1)"]:
+            LoginCode.objects.all().delete()
+            self.ask(next_url=bad)
+            self.assertRedirects(self.enter(self.code()), "/")
+            self.assertRedirects(self.client.post("/logout/", {"next": bad}), "/")
+
+    def test_navbar_and_logout(self):
+        self.assertContains(self.client.get("/"), "Log in to see phone numbers")
+        self.client.force_login(User.objects.create_user(email=self.EMAIL))
+        response = self.client.get("/")
+        self.assertContains(response, "Log out")
+        self.assertNotContains(response, "login-dialog")
+        self.assertEqual(self.client.get("/logout/").status_code, 405)
+        self.assertRedirects(self.client.post("/logout/", {"next": "/search/"}), "/search/")
+        self.assertFalse(self.logged_in())
+
+    def test_link_back_keeps_every_choice(self):
+        response = self.client.get("/search/electrician/?division=1&district=2")
+        self.assertContains(response, "/login/?next=%2Fsearch%2Felectrician%2F%3Fdivision%3D1%26district%3D2")
+
+    def test_forms_need_a_csrf_token(self):
+        strict = self.client_class(enforce_csrf_checks=True)
+        self.assertEqual(strict.post("/login/", {"contact": self.EMAIL}).status_code, 403)
+
+
+class PhoneLoginTests(TestCase):
+    def test_number_formats(self):
+        for text in ["01000000001", "01000-000 001", "+880 1000-000001", "8801000000001", "০১০০০০০০০০১"]:
+            self.assertEqual(normalize_phone(text), FAKE_NUMBER)
+
+    def test_sms_code_logs_in(self):
+        with patch("directory.services.send_sms") as sms:
+            response = self.client.post("/login/", {"contact": "01000-000001", "next": "/search/"})
+        self.assertRedirects(response, "/verify/")
+        phone, text = sms.call_args.args
+        self.assertEqual(phone, FAKE_NUMBER)
+        code = re.search(r"\b\d{6}\b", text).group()
+        self.assertRedirects(self.client.post("/verify/", {"code": code}), "/search/")
+        user = User.objects.get()
+        self.assertEqual((user.phone, user.email), (FAKE_NUMBER, None))
+        self.assertEqual(self.client.session["_auth_user_id"], str(user.pk))
+
+    def test_limit_counts_every_way_of_writing_a_number(self):
+        with patch("directory.services.send_sms") as sms:
+            for text in ["01000000001", "+8801000000001", "01000-000001", "8801000000001"]:
+                response = self.client.post("/login/", {"contact": text})
+        self.assertContains(response, "Too many codes")
+        self.assertEqual(sms.call_count, 3)
+
+    def test_without_a_gateway_nothing_is_printed(self):
+        # Tests run with DEBUG off, like the real site
+        with patch("builtins.print") as printed:
+            response = self.client.post("/login/", {"contact": "01000000001"})
+        self.assertContains(response, "We couldn&#x27;t send the code. Try again.")
+        printed.assert_not_called()
+
+    @override_settings(DEBUG=True)
+    def test_debug_prints_the_sms(self):
+        with patch("builtins.print") as printed:
+            send_sms(FAKE_NUMBER, "Hello")
+        self.assertIn("Hello", printed.call_args.args[0])
+
+
+@override_settings(GOOGLE_CLIENT_ID="test-id", GOOGLE_CLIENT_SECRET="test-secret")
+class GoogleLoginTests(TestCase):
+    def start(self):
+        response = self.client.post("/login/google/", {"next": "/search/"})
+        self.assertEqual(urlsplit(response["Location"]).netloc, "accounts.google.com")
+        return parse_qs(urlsplit(response["Location"]).query)["state"][0]
+
+    def finish(self, state, **profile):
+        with patch("directory.services.fetch_json", side_effect=[{"access_token": "t"}, profile]) as fetch:
+            response = self.client.get("/login/google/callback/", {"state": state, "code": "c"})
+        return response, fetch
+
+    def test_logs_in_and_returns(self):
+        response, _ = self.finish(self.start(), email="A@Example.com", email_verified=True)
+        self.assertRedirects(response, "/search/")
+        self.assertEqual(User.objects.get().email, "a@example.com")
+
+    def test_wrong_state_is_refused(self):
+        self.start()
+        response, fetch = self.finish("wrong", email="a@example.com", email_verified=True)
+        self.assertContains(response, "cancelled or timed out")
+        fetch.assert_not_called()
+
+    def test_unverified_email_and_staff_are_refused(self):
+        response, _ = self.finish(self.start(), email="a@example.com", email_verified=False)
+        self.assertContains(response, "has not verified")
+        User.objects.create_superuser(email="a@example.com", password="test-pass-123")
+        response, _ = self.finish(self.start(), email="a@example.com", email_verified=True)
+        self.assertContains(response, "cannot log in here")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    @override_settings(GOOGLE_CLIENT_ID="")
+    def test_not_set_up(self):
+        self.assertContains(self.client.post("/login/google/"), "not set up yet")
