@@ -98,7 +98,7 @@ python manage.py load_areas data/areas.csv    # once Phase 1 adds this command
 ```
 
 - `DEBUG=1` is needed locally. Without it, settings require `SECRET_KEY` and force HTTPS.
-- Django turns `settings.DEBUG` off inside tests, so any test that requests a code must patch `directory.utils.send_sms`.
+- Django turns `settings.DEBUG` off inside tests, so any test that requests a phone code must patch `directory.services.send_sms`.
 - SQLite ignores row locks. Test reveal limits on PostgreSQL too, by setting `DB_NAME`, `DB_USER` and `DB_PASSWORD`.
 
 ## Specification
@@ -130,8 +130,9 @@ Anyone can remove their own listing by entering a code sent to the listed number
 | Model | Fields |
 | --- | --- |
 | User | phone (unique, optional), email (unique, optional), at least one required, name, is_active, is_staff, created_at |
+| LoginCode | sent_to (email or phone), code_hash, ip, tries, used, created_at |
 | Category | name_en, name_bn, is_active |
-| Area | name_en, name_bn, level (district, thana, area), parent, is_active |
+| Area | name_en, name_bn, level (division, district, thana, area), parent, is_active |
 | Provider | public_id (random UUID), display_name, status, categories, areas, shop_address, suggested_area, relation, submitted_by, verified_by, verified_at, consent_at, created_at, updated_at |
 | ProviderPhone | provider, number (unique), is_primary |
 | VerificationLog | provider, admin, outcome, consent_given, note, created_at |
@@ -147,6 +148,8 @@ The custom `User` model must exist before the first migration.
 | `/` | Public | Landing page and search |
 | `/areas/?parent=` | Public | JSON for the dropdowns |
 | `/p/<uuid>/` | Public | Provider page, no number |
+| `/search/`, `/search/<service>/` | Public | Choose a service, then a location |
+| `/search/<service>/results/` | Public | Provider names, no numbers |
 | `/p/<uuid>/reveal/` | User, POST | Show the number |
 | `/p/<uuid>/report/` | User, POST | Report a problem |
 | `/add/` | User | Contribution form |
@@ -157,7 +160,9 @@ The custom `User` model must exist before the first migration.
 
 ### Search
 
-Location is chosen by dropdown: district, then thana or upazila, then area. "Nearby" means "serves this area".
+Location is chosen by dropdown: division, then district, then thana or upazila. "Nearby" means "serves this area".
+
+If nothing is found, a large message in the middle of the page says nobody has submitted that service there yet.
 
 1. Show providers who serve the chosen area.
 2. Then show those who cover the whole thana.
@@ -180,9 +185,9 @@ Location is chosen by dropdown: district, then thana or upazila, then area. "Nea
 | Action | Limit |
 | --- | --- |
 | Reveals per user | 10 providers a day, 30 a week. Reopening one within 24 hours is free |
-| Codes per phone number | 3 an hour, 5 a day |
+| Codes per phone number or email | 3 an hour, 5 a day |
 | Codes per IP | 10 an hour in the starter. Phase 4 changes this |
-| All codes | `SMS_DAILY_CAP` a day, default 500 |
+| All codes | `CODE_DAILY_CAP` a day, default 500 |
 | Wrong code tries | 5, then the code stops working |
 | Code lifetime | 5 minutes, stored as a hash, single use |
 | Submissions and reports | 5 a day each, per user |
@@ -215,12 +220,13 @@ Do this before the phases below. It is a simple, beginner-friendly page only, wi
 **If the folder is empty:** build the items in this order.
 
 - [x] Project `config`, app `directory`, custom `User`, first migration.
-- [x] Remaining models, and `load_areas` for a CSV with `district,thana,area`.
+- [x] Remaining models, and `load_areas` for a CSV with `division,district,thana,area`.
 - [ ] Admin with django-otp. Run `addstatictoken` for the first admin before enforcing codes, to avoid a lockout.
-- [ ] Search, provider page and dropdown JavaScript.
-- [ ] Login by phone code, Google or email. With `DEBUG` on, print codes instead of sending them. Block staff from this login.
-- [ ] Before the first migration, decide how Google and email login work (for example `django-allauth`; email code or password).
-- [ ] Reveal, with the user row locked by `select_for_update`.
+- [x] Search, provider page and dropdown JavaScript.
+- [ ] Order the results as described in "Search". They are alphabetical for now.
+- [x] Login by phone code, Google or email. With `DEBUG` on, print codes instead of sending them. Block staff from this login.
+- [x] Decide how Google and email login work: our own code in `directory/services.py`, with an emailed code and no password.
+- [x] Reveal, with the user row locked by `select_for_update`. Built in `feature/search`.
 - [ ] Contribution form.
 - [ ] Admin call log that sets the status and enforces consent.
 - [ ] Reports, owner removal, and `purge_old` for unconsented entries older than 30 days.
@@ -242,7 +248,7 @@ Do this before the phases below. It is a simple, beginner-friendly page only, wi
 - [ ] Landing page: headline, search form near the top, how it works in 3 steps, category links and an "Add a provider" link. The Figma design decides the landing layout.
 - [ ] Results list, provider page, forms, messages, and 404, 429 and 500 pages in one consistent style.
 - [ ] Keep the chosen dropdown values after a search and after a form error.
-- [ ] Label checked listings "Number verified" with the date. Never use "Trusted" or "Recommended".
+- [ ] Do not show the date a number was last checked on public pages. Never use "Trusted" or "Recommended".
 - [ ] Privacy and terms pages with placeholder text, linked in the footer.
 - [ ] Accessibility: labels on every field, visible focus, readable contrast, large tap targets.
 
@@ -276,7 +282,7 @@ Do this before the phases below. It is a simple, beginner-friendly page only, wi
 - [ ] Add an admin list filter for listings not checked in 6 months.
 - [ ] **[HUMAN]** Collect, call and publish 50 to 100 providers.
 
-Never create fake providers outside tests.
+Never create fake providers outside tests. The one exception is `demo_data`, which works only with `DEBUG=1`.
 
 **Done when:** each category has several real choices in the pilot thana.
 
@@ -285,6 +291,8 @@ Never create fake providers outside tests.
 - [ ] **[HUMAN]** Buy a domain and open an SMS gateway account. Gateway approval may take a while, so start early.
 - [ ] **[HUMAN]** Ask a lawyer about the Personal Data Protection Act 2026: consent before collection, retention, and whether data may be hosted abroad.
 - [ ] **[HUMAN]** Rent an Ubuntu 24.04 server in an acceptable location.
+- [ ] **[HUMAN]** Create Google login keys and an email account for sending codes. Test both for real.
+- [ ] Accept only `013` to `019` numbers at login before sending real SMS.
 - [ ] Match `send_sms` to the gateway's documentation. Treat an error reply as a failure, even with HTTP 200.
 - [ ] Review `deploy/`: `env.example`, `nearby.service`, `Caddyfile`, `backup.sh` and `cron`. Create them if missing.
 - [ ] Run `python manage.py check --deploy` and explain each remaining warning.
