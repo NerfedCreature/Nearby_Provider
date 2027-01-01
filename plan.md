@@ -1,6 +1,6 @@
 # plan.md: Local Services Directory
 
-A website where people in Bangladesh find plumbers, electricians, gas cylinder suppliers and other local services. Guests see provider names. Logged-in users can reveal phone numbers. Users contribute providers, and an admin calls each number before it is published.
+A website where people in Bangladesh find plumbers, electricians, gas cylinder suppliers and other local services. Guests see provider names. Logged-in users can reveal phone numbers. Users contribute providers, and an admin calls each number before it is published. Official emergency numbers are open to everyone.
 
 ## Goal and launch
 
@@ -27,7 +27,7 @@ This site will be deployed for public welfare. The GitHub repository stays priva
 
 ## Rules that must never break
 
-1. The server never sends a phone number to a guest, in any page, JSON response, error message or log.
+1. The server never sends a phone number to a guest, in any page, JSON response, error message or log. The one exception is `EmergencyContact`: official public numbers, added only by superusers.
 2. Public pages start from the `published()` query. They never load `ProviderPhone`.
 3. A provider becomes public only when an admin sets it to Published, after phoning them and hearing that they agree. It needs at least one service area and a number.
 4. Changing a published provider's name or number sends it back to `pending`.
@@ -40,21 +40,22 @@ This site will be deployed for public welfare. The GitHub repository stays priva
 
 `main` always works. Create a branch only when you start its work, merge it into `main` when tests pass, then delete it.
 
-| Order | Branch | Covers |
-| --- | --- | --- |
-| 1 | `feature/models` | Phase 1: project app, `User`, models, `load_areas` |
-| 2 | `feature/admin-verification` | Phase 1: admin, django-otp, setting the status by hand |
-| 3 | `feature/search` | Phase 1: search, provider page, dropdowns |
-| 4 | `feature/login` | Phase 1: phone, Google and email login |
-| 5 | `feature/reveal-number` | Phase 1: reveal with limits |
-| 6 | `feature/add-provider` | Phase 1: contribution form |
-| 7 | `feature/report-and-remove` | Phase 1: reports, owner removal, `purge_old` |
-| 8 | `refactor/services-layer` | Phase 2 |
-| 9 | `feature/pages-design` | Phase 3 |
-| 10 | `feature/abuse-protection` | Phase 4 |
-| 11 | `feature/bangla` | Phase 5 |
-| 12 | `feature/real-data` | Phase 6 |
-| 13 | `chore/deployment` | Phase 7 |
+| Order | Branch | Covers | State |
+| --- | --- | --- | --- |
+| 1 | `feature/models` | Phase 1: project app, `User`, models, `load_areas` | Merged |
+| 2 | `feature/admin-verification` | Phase 1: admin, django-otp, setting the status by hand | Merged |
+| 3 | `feature/search` | Phase 1: search, provider page, dropdowns | Merged |
+| 4 | `feature/login` | Phase 1: phone, Google and email login | Merged |
+| 5 | `feature/reveal-number` | Phase 1: reveal with limits | Not needed: built in `feature/search` |
+| 6 | `feature/add-provider` | Phase 1: contribution form | Merged |
+| 7 | `feature/emergency-contacts` | Phase 1: emergency contacts card, page and admin | Built, not merged yet |
+| 8 | `feature/report-and-remove` | Phase 1: reports, owner removal, `purge_old` | Next |
+| 9 | `refactor/services-layer` | Phase 2 | |
+| 10 | `feature/pages-design` | Phase 3 | |
+| 11 | `feature/abuse-protection` | Phase 4 | |
+| 12 | `feature/bangla` | Phase 5 | |
+| 13 | `feature/real-data` | Phase 6 | |
+| 14 | `chore/deployment` | Phase 7 | |
 
 Tests for each feature go in the same branch.
 
@@ -65,7 +66,7 @@ Tests for each feature go in the same branch.
 | Backend | Python 3.12 or newer (3.14 used locally), Django 5.2 LTS |
 | Pages | Django templates, plain CSS, small plain JavaScript |
 | Database | PostgreSQL in production, SQLite for quick local work |
-| Cache and limits | Redis in production, in-memory cache locally |
+| Limits | Counted in the database. Redis is not used yet |
 | Admin security | django-otp (password plus authenticator code) |
 | Server | Ubuntu 24.04, Gunicorn, systemd, Caddy, WhiteNoise |
 
@@ -75,9 +76,9 @@ Do not add React, HTMX, a map, GPS, Docker, Celery or a REST API. A mobile app c
 
 | Folder | Contents |
 | --- | --- |
-| `backend/` | Django: `manage.py`, `config/`, `requirements.txt`, later `directory/`, `data/`, `deploy/` |
+| `backend/` | Django: `manage.py`, `config/`, `requirements.txt`, `directory/` (the app), `data/` (area list), later `deploy/` |
 | `frontend/` | `templates/` (HTML) and `static/` (CSS, JavaScript, images) |
-| `design/` | PNG exports of the Figma screens, for reference |
+| `design/` | Exports of the Figma screens and cards, for reference |
 
 Paths in this plan such as `directory/services.py` are inside `backend/`.
 
@@ -93,8 +94,11 @@ export DEBUG=1                    # PowerShell: $env:DEBUG="1"
 cd backend
 python manage.py runserver
 python manage.py test
-python manage.py migrate                      # once Phase 1 adds the database
-python manage.py load_areas data/areas.csv    # once Phase 1 adds this command
+python manage.py migrate                      # after every merge that adds a migration
+python manage.py load_areas data/areas.csv    # divisions, districts, thanas and areas
+python manage.py demo_data                    # made-up providers, local only (--clear removes them)
+python manage.py createsuperuser              # first admin
+python manage.py addstatictoken EMAIL         # one-time admin code, also if locked out
 ```
 
 - `DEBUG=1` is needed locally. Without it, settings require `SECRET_KEY` and force HTTPS.
@@ -108,6 +112,8 @@ python manage.py load_areas data/areas.csv    # once Phase 1 adds this command
 | Action | Guest | User | Admin |
 | --- | --- | --- | --- |
 | Browse published names, categories and areas | Yes | Yes | Yes |
+| See emergency contacts with numbers | Yes | Yes | Yes |
+| Add or change emergency contacts | No | No | Superuser only |
 | Reveal a published number | No | Yes, limited | Yes |
 | Submit or report a provider | No | Yes | Yes |
 | See pending entries, verify, edit, suspend | No | No | Yes |
@@ -138,6 +144,7 @@ Anyone can remove their own listing by entering a code sent to the listed number
 | Submission | user, created_at (counts form uses for the daily limit) |
 | PhoneReveal | user, provider, ip, created_at |
 | Report | provider, user, reason, resolved, created_at |
+| EmergencyContact | name, number, details, position, is_active |
 
 The custom `User` model must exist before the first migration.
 
@@ -150,6 +157,7 @@ The custom `User` model must exist before the first migration.
 | `/p/<uuid>/` | Public | Provider page, no number |
 | `/search/`, `/search/<service>/` | Public | Choose a service, then a location |
 | `/search/<service>/results/` | Public | Provider names, no numbers |
+| `/search/emergency-contacts/` | Public | Official emergency numbers, no login needed |
 | `/p/<uuid>/reveal/` | User, POST | Show the number |
 | `/p/<uuid>/report/` | User, POST | Report a problem |
 | `/add/` | User | Contribution form |
@@ -195,22 +203,24 @@ If nothing is found, a large message in the middle of the page says nobody has s
 
 ---
 
-## Current focus: desktop landing page
+## Current focus
 
-Do this before the phases below. It is a simple, beginner-friendly page only, with no database or working search yet.
+Phase 1. What is left: reports, owner removal and `purge_old` (`feature/report-and-remove`), the order of search results, and the real emergency numbers.
+
+## Done: desktop landing page
 
 - [x] Django skeleton in `backend/`, placeholder page and CSS in `frontend/`.
 - [x] **[HUMAN]** Export the Figma desktop landing sections to `design/Desktop/`. Only the logo and icons cut from their SVGs are kept, in `frontend/static/images/`. Figma: https://www.figma.com/design/y5Q5JQ4TZiqornCbCQ4TT7/Nearby-Provider-website
 - [x] Build the desktop landing page to match the design.
 
-**Done when:** `/` looks like the Figma desktop landing frame. Other pages and screen sizes wait.
+**Done when:** `/` looks like the Figma desktop landing frame.
 
 ## Phase 0. Project setup
 
 - [x] Check whether `manage.py` exists. If it does, the starter (`nearby-services-starter.zip`) is already here.
 - [x] Create `CLAUDE.md` with the sections "Rules that must never break" and "Commands", plus a line pointing to this file.
 - [x] Make sure `.gitignore` covers `.venv`, `.env`, `db.sqlite3`, `staticfiles` and `__pycache__`.
-- [ ] Run `git init` if needed and make the first commit.
+- [x] Run `git init` if needed and make the first commit.
 
 **Done when:** `git status` is clean and no secret or database is tracked.
 
@@ -229,6 +239,8 @@ Do this before the phases below. It is a simple, beginner-friendly page only, wi
 - [x] Decide how Google and email login work: our own code in `directory/services.py`, with an emailed code and no password.
 - [x] Reveal, with the user row locked by `select_for_update`. Built in `feature/search`.
 - [x] Contribution form.
+- [x] Emergency contacts: a card on the search page. Not in the contribution form.
+- [ ] **[HUMAN]** Add the real emergency numbers in the admin, and call or check each one against an official source.
 - [x] Admins call by phone and set the status by hand. Calls are not recorded. Publishing saves who did it and when (`verified_by`, `verified_at`, `consent_at`).
 - [ ] Reports, owner removal, and `purge_old` for unconsented entries older than 30 days.
 - [ ] Tests for every rule in "Rules that must never break".
@@ -237,7 +249,8 @@ Do this before the phases below. It is a simple, beginner-friendly page only, wi
 
 ## Phase 2. Shared rules in one place
 
-- [ ] Move reveal, submission and owner removal out of `views.py` into `directory/services.py`.
+- [x] Keep reveal and submission in `directory/services.py`.
+- [ ] Put owner removal there too.
 - [ ] Keep views thin: read input, call the service, render the result.
 - [ ] Keep behavior the same. Existing tests must pass without being weakened.
 
@@ -246,10 +259,11 @@ Do this before the phases below. It is a simple, beginner-friendly page only, wi
 ## Phase 3. Landing page and design
 
 - [ ] **[HUMAN]** Give the site name, and a logo if there is one. Working name: "Nearby Services".
-- [ ] Landing page: headline, search form near the top, how it works in 3 steps, category links and an "Add a provider" link. The Figma design decides the landing layout.
-- [ ] Results list, provider page, forms, messages, and 404, 429 and 500 pages in one consistent style.
-- [ ] Keep the chosen dropdown values after a search and after a form error.
-- [ ] Do not show the date a number was last checked on public pages. Never use "Trusted" or "Recommended".
+- [x] Landing page: headline, search form near the top, how it works in 3 steps, category links and an "Add a provider" link. The Figma design decides the landing layout.
+- [x] Results list, provider page, forms and messages in one consistent style.
+- [ ] 404 and 500 pages in the same style.
+- [x] Keep the chosen dropdown values after a search and after a form error.
+- [x] Do not show the date a number was last checked on public pages. Never use "Trusted" or "Recommended".
 - [ ] Privacy and terms pages with placeholder text, linked in the footer.
 - [ ] Accessibility: labels on every field, visible focus, readable contrast, large tap targets.
 
@@ -257,9 +271,9 @@ Do this before the phases below. It is a simple, beginner-friendly page only, wi
 
 ## Phase 4. Abuse protection and failures
 
-- [ ] If the SMS gateway fails, delete the saved code and show "We couldn't send the code. Try again." No 500 error.
+- [x] If the SMS gateway or email fails, delete the saved code and show "We couldn't send the code. Try again." No 500 error.
 - [ ] Many Bangladeshi mobile users can share one IP. Raise the IP limit to 30 an hour and require a CAPTCHA after 10. Ask me which CAPTCHA service to use.
-- [ ] Make `over_limit` safe if its key expires between `cache.add` and `cache.incr`.
+- [ ] Count login code requests under a lock. Requests sent at the same moment can slip past the limit now.
 - [ ] Throttle failed admin passwords: 5 per account and IP in 15 minutes.
 - [ ] Record when an admin opens a provider's page, with admin, provider and time.
 - [ ] When 3 different users report the same published listing, set it to `suspended` for review. Never delete it.
