@@ -185,22 +185,6 @@ class Submission(models.Model):
         indexes = [models.Index(fields=["user", "created_at"])]
 
 
-class VerificationLog(models.Model):
-    class Outcome(models.TextChoices):
-        CONFIRMED = "confirmed", "Confirmed"
-        NO_ANSWER = "no_answer", "No answer"
-        INCOMPLETE = "incomplete", "Details missing"
-        WRONG = "wrong", "Wrong or fake"
-        REFUSED = "refused", "Refused"
-
-    provider = models.ForeignKey(Provider, on_delete=models.CASCADE, related_name="verification_logs")
-    admin = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
-    outcome = models.CharField(max_length=10, choices=Outcome.choices)
-    consent_given = models.BooleanField(default=False)
-    note = models.TextField(blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-
 class PhoneReveal(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reveals")
     provider = models.ForeignKey(Provider, on_delete=models.CASCADE, related_name="reveals")

@@ -1,4 +1,4 @@
-"""Rules for login (codes by email or SMS, and Google), showing phone numbers and adding providers."""
+"""Rules for login (codes by email or SMS, and Google), showing phone numbers, adding providers and checking them."""
 import json
 import secrets
 from datetime import timedelta
@@ -227,3 +227,21 @@ def submit_provider(user, data):
             ProviderPhone.objects.create(provider=provider, number=data["phone"], is_primary=True)
     except IntegrityError:
         pass  # someone else sent the same number at the same moment
+
+
+# Checking providers
+
+def mark_checked(provider, admin):
+    """Call this when an admin publishes a provider, after phoning them and hearing that they agree."""
+    provider.verified_by = admin
+    provider.verified_at = provider.consent_at = timezone.now()
+
+
+def send_back_to_pending(provider):
+    """Call this after the name or a number changed. Returns True if the provider was published."""
+    changed = Provider.objects.published().filter(pk=provider.pk).update(
+        status=Provider.Status.PENDING, updated_at=timezone.now()
+    )
+    if changed:
+        provider.status = Provider.Status.PENDING
+    return bool(changed)
