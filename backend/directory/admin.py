@@ -5,7 +5,7 @@ from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.utils import timezone
 
 from . import services
-from .models import Area, Category, Provider, ProviderPhone, User
+from .models import Area, Category, EmergencyContact, Provider, ProviderPhone, User
 from .utils import normalize_phone
 
 
@@ -37,6 +37,18 @@ class AreaAdmin(admin.ModelAdmin):
     list_select_related = ["parent"]
     search_fields = ["name_en", "name_bn"]
     autocomplete_fields = ["parent"]
+
+
+@admin.register(EmergencyContact)
+class EmergencyContactAdmin(admin.ModelAdmin):
+    """Everyone sees these numbers without login, so only superusers may touch them."""
+    list_display = ["name", "number", "details", "position", "is_active"]
+
+    def only_superusers(self, request, obj=None):
+        return request.user.is_active and request.user.is_superuser
+
+    has_module_permission = has_view_permission = has_add_permission = only_superusers
+    has_change_permission = has_delete_permission = only_superusers
 
 
 # Providers

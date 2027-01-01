@@ -20,6 +20,12 @@
           </a>
           {% endif %}
         {% endfor %}
+        {% if not chosen %}
+          <a class="card emergency" href="{% url 'emergency' %}">
+            <img src="{% static 'images/icon-emergency.png' %}" alt="">
+            Emergency contacts
+          </a>
+        {% endif %}
       </nav>
 
       {% if chosen %}

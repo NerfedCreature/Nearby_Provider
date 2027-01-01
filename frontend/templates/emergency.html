@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}Emergency contacts - Nearby Provider{% endblock %}
+
+{% block content %}
+  <main class="search{% if not contacts %} no-results{% endif %}">
+    <div class="container">
+      <div class="results-head">
+        <div>
+          <h1>Emergency contacts</h1>
+          <p>Official public numbers. You do not need to log in.</p>
+        </div>
+        <div class="results-actions">
+          <a class="outline-button" href="{% url 'search' %}">All services</a>
+        </div>
+      </div>
+
+      {% if contacts %}
+        <ul class="contacts">
+          {% for contact in contacts %}
+            <li>
+              <div class="contact-name">
+                <h2>{{ contact.name }}</h2>
+                {% if contact.details %}<p>{{ contact.details }}</p>{% endif %}
+              </div>
+              <span class="contact-number">{{ contact.number }}</span>
+              <a class="yellow-button" href="tel:{{ contact.tel }}" aria-label="Call {{ contact.name }}">Call</a>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <div class="empty">
+          <p>No emergency contacts have been added yet</p>
+        </div>
+      {% endif %}
+    </div>
+  </main>
+{% endblock %}

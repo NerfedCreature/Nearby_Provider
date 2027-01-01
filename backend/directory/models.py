@@ -7,6 +7,8 @@ from django.db import models
 from django.db.models import Q
 
 validate_bd_phone = RegexValidator(r"^\+8801[0-9]{9}\Z", "Use the form +8801XXXXXXXXX.")
+# Short codes like 999 are allowed here
+validate_public_number = RegexValidator(r"^\+?[0-9][0-9 -]{1,17}[0-9]\Z", "Use digits only, like 999 or 02-12345678.")
 
 
 class UserManager(BaseUserManager):
@@ -201,3 +203,23 @@ class Report(models.Model):
     reason = models.TextField(max_length=500)
     resolved = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class EmergencyContact(models.Model):
+    """An official public number, shown to everyone. Never put a private person's or a provider's number here."""
+    name = models.CharField(max_length=100)
+    number = models.CharField(max_length=20, validators=[validate_public_number], help_text="Like 999 or 02-12345678.")
+    details = models.CharField(max_length=200, blank=True, help_text="What it is for, and the place if it is a local number.")
+    position = models.PositiveSmallIntegerField(default=10, help_text="Smaller numbers come first in the list.")
+    is_active = models.BooleanField(default=True, help_text="Untick to hide it from the site.")
+
+    class Meta:
+        ordering = ["position", "name"]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def tel(self):
+        """The number for a call link, without spaces and dashes."""
+        return self.number.replace(" ", "").replace("-", "")

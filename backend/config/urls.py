@@ -14,6 +14,7 @@ urlpatterns = [
     path("", landing, name="landing"),
     path("areas/", views.areas, name="areas"),
     path("search/", views.search, name="search"),
+    path("search/emergency-contacts/", views.emergency, name="emergency"),  # before the line below
     path("search/<slug:service>/", views.search, name="service"),
     path("search/<slug:service>/results/", views.results, name="results"),
     path("p/<uuid:public_id>/", views.provider_page, name="provider"),
