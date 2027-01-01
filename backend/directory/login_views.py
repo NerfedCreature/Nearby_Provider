@@ -34,7 +34,12 @@ def clean_contact(text):
 
 
 def show_login(request, next_url, error="", contact=""):
-    return render(request, "login.html", {"next": next_url, "error": error, "contact": contact})
+    return render(request, "login.html", {
+        "next": next_url,
+        "error": error,
+        "contact": contact,
+        "adding": next_url == reverse("add"),  # changes the title of the login box
+    })
 
 
 def finish_login(request, user):

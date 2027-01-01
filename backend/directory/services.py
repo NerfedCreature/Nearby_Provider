@@ -1,4 +1,4 @@
-"""Rules for login (codes by email or SMS, and Google) and for showing phone numbers."""
+"""Rules for login (codes by email or SMS, and Google), showing phone numbers and adding providers."""
 import json
 import secrets
 from datetime import timedelta
@@ -8,18 +8,19 @@ from urllib.request import Request, urlopen
 
 from django.conf import settings
 from django.core.mail import send_mail
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 
-from .models import LoginCode, PhoneReveal, ProviderPhone, User
+from .models import LoginCode, PhoneReveal, Provider, ProviderPhone, Submission, User
 from .utils import SmsError, digits_only, send_sms
 
 CODE_LIFETIME = timedelta(minutes=5)
 MAX_TRIES = 5
 REVEALS_PER_DAY = 10
 REVEALS_PER_WEEK = 30
+SUBMISSIONS_PER_DAY = 5
 
 
 class LoginError(Exception):
@@ -27,6 +28,10 @@ class LoginError(Exception):
 
 
 class RevealError(Exception):
+    """The message is shown to the visitor."""
+
+
+class SubmitError(Exception):
     """The message is shown to the visitor."""
 
 
@@ -182,3 +187,43 @@ def reveal_number(user, provider, ip):
             raise RevealError(f"You can see {REVEALS_PER_WEEK} numbers a week. Try again in a few days.")
         PhoneReveal.objects.create(user=user, provider=provider, ip=ip)
     return phone.number
+
+
+# Adding providers
+
+@transaction.atomic
+def submit_provider(user, data):
+    """Save a new provider as pending. data is the cleaned AddProviderForm.
+
+    If the number is already known, nothing is saved and nothing is said about it,
+    so nobody can use the form to find out which numbers are listed.
+    """
+    # Lock the user, so forms sent at the same moment cannot pass the limit.
+    User.objects.select_for_update().get(pk=user.pk)
+    today = Submission.objects.filter(user=user, created_at__gt=timezone.now() - timedelta(days=1))
+    if today.count() >= SUBMISSIONS_PER_DAY:
+        raise SubmitError(f"You can add {SUBMISSIONS_PER_DAY} providers a day. Try again tomorrow.")
+    Submission.objects.create(user=user)
+
+    if ProviderPhone.objects.filter(number=data["phone"]).exists():
+        return
+
+    suggested = data["suggested_area"]
+    if suggested:
+        # The admin needs to know where the typed area is.
+        suggested = f"{suggested}, {data['thana']}, {data['thana'].parent}"[:100]
+    try:
+        with transaction.atomic():
+            provider = Provider.objects.create(
+                display_name=data["name"],
+                shop_address=data["shop_address"],
+                suggested_area=suggested,
+                relation=data["relation"],
+                base_area=data["base_area"],
+                submitted_by=user,
+            )
+            provider.categories.set(data["categories"])
+            provider.areas.set(data["areas"])
+            ProviderPhone.objects.create(provider=provider, number=data["phone"], is_primary=True)
+    except IntegrityError:
+        pass  # someone else sent the same number at the same moment

@@ -133,9 +133,10 @@ Anyone can remove their own listing by entering a code sent to the listed number
 | LoginCode | sent_to (email or phone), code_hash, ip, tries, used, created_at |
 | Category | name_en, name_bn, is_active |
 | Area | name_en, name_bn, level (division, district, thana, area), parent, is_active |
-| Provider | public_id (random UUID), display_name, status, categories, areas, shop_address, suggested_area, relation, submitted_by, verified_by, verified_at, consent_at, created_at, updated_at |
+| Provider | public_id (random UUID), display_name, status, categories, base_area, areas (every place served, base included), shop_address, suggested_area, relation, submitted_by, verified_by, verified_at, consent_at, created_at, updated_at |
 | ProviderPhone | provider, number (unique), is_primary |
 | VerificationLog | provider, admin, outcome, consent_given, note, created_at |
+| Submission | user, created_at (counts form uses for the daily limit) |
 | PhoneReveal | user, provider, ip, created_at |
 | Report | provider, user, reason, resolved, created_at |
 
@@ -175,8 +176,9 @@ If nothing is found, a large message in the middle of the page says nobody has s
 | Provider name | Required. Reject hidden phone numbers |
 | Phone | Required. Accept Bangla digits, spaces and dashes. Store as `+8801XXXXXXXXX` |
 | Categories | One or more |
-| District, thana | Required |
-| Service areas | Up to 5, or "Whole thana", or a typed area |
+| Division, district, thana | Required |
+| Base area | Where they are based: an area of the thana, or a typed area. Not asked when the thana has no areas |
+| Service areas | Optional. Up to 5 other places: areas of the thana, "Whole thana", or other thanas of the district |
 | Shop address | Optional. Most freelancers have none. Reject hidden phone numbers |
 | How do you know them? | Used their service, neighbor or friend, I am the provider |
 
@@ -227,7 +229,7 @@ Do this before the phases below. It is a simple, beginner-friendly page only, wi
 - [x] Login by phone code, Google or email. With `DEBUG` on, print codes instead of sending them. Block staff from this login.
 - [x] Decide how Google and email login work: our own code in `directory/services.py`, with an emailed code and no password.
 - [x] Reveal, with the user row locked by `select_for_update`. Built in `feature/search`.
-- [ ] Contribution form.
+- [x] Contribution form.
 - [ ] Admin call log that sets the status and enforces consent.
 - [ ] Reports, owner removal, and `purge_old` for unconsented entries older than 30 days.
 - [ ] Tests for every rule in "Rules that must never break".

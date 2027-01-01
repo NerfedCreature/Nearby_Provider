@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Add a provider - Nearby Provider{% endblock %}
+
+{% block content %}
+  <main class="search">
+    <div class="container">
+      <h1>Add a provider</h1>
+      <p class="add-intro">Know a good plumber, electrician or cleaner? Tell us. We call every number and ask before it goes on the site.</p>
+
+      <form class="add-form" method="post" data-areas-url="{% url 'areas' %}" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+          {% for error in form.non_field_errors %}<p class="form-error" role="alert">{{ error }}</p>{% endfor %}
+        {% elif form.errors %}
+          <p class="form-error" role="alert">Some answers need a fix. They are marked below.</p>
+        {% endif %}
+
+        <div class="field">
+          <label for="name">Name of the person or shop</label>
+          <input class="text" id="name" name="name" value="{{ form.name.value|default:'' }}" maxlength="100" autocomplete="off">
+          {% include "field_error.html" with errors=form.name.errors %}
+        </div>
+
+        <div class="field">
+          <label for="phone">Phone number</label>
+          <input class="text" id="phone" name="phone" value="{{ form.phone.value|default:'' }}" placeholder="01XXXXXXXXX" maxlength="30" inputmode="tel" autocomplete="off">
+          {% include "field_error.html" with errors=form.phone.errors %}
+        </div>
+
+        <fieldset class="field">
+          <legend>What do they do?</legend>
+          <div class="choices places">
+            {% for card in cards %}
+              <label class="place">
+                <input type="checkbox" name="categories" value="{{ card.pk }}"{% if card.pk|stringformat:"s" in form.categories.value %} checked{% endif %}>
+                <span>{{ card.name }}</span>
+              </label>
+            {% endfor %}
+          </div>
+          {% include "field_error.html" with errors=form.categories.errors %}
+        </fieldset>
+
+        <div class="field">
+          <p class="label">Where are they based?</p>
+          {% include "pickers.html" %}
+          {% include "field_error.html" with errors=form.thana.errors %}
+        </div>
+
+        <!-- Shown after a thana is chosen. add.js fills both lists. -->
+        <div id="area-questions"{% if not form.chosen_thana %} hidden{% endif %}>
+          <div class="field">
+            <fieldset id="base-area"{% if not form.area_options %} hidden{% endif %}>
+              <legend>Which part of <span class="thana-name">{{ form.chosen_thana|default:"" }}</span>?</legend>
+              <div class="choices places">
+                {% for area in form.area_options %}
+                  <label class="place">
+                    <input type="radio" name="base_area" value="{{ area.pk }}"{% if area.pk|stringformat:"s" == form.base_area.value %} checked{% endif %}>
+                    <span>{{ area.name_en }}</span>
+                  </label>
+                {% endfor %}
+              </div>
+            </fieldset>
+            <label class="small-label" for="suggested-area">Area not listed? Type it here</label>
+            <input class="text" id="suggested-area" name="suggested_area" value="{{ form.suggested_area.value|default:'' }}" maxlength="50" autocomplete="off">
+            {% include "field_error.html" with errors=form.base_area.errors %}
+            {% include "field_error.html" with errors=form.suggested_area.errors %}
+          </div>
+
+          <fieldset class="field">
+            <legend>Where else do they give service? <span class="optional">(optional, up to 5)</span></legend>
+            <div class="choices">
+              <div id="near-group"{% if not form.area_options %} hidden{% endif %}>
+                <p class="group-title">In <span class="thana-name">{{ form.chosen_thana|default:"" }}</span></p>
+                <div class="places" id="near-areas">
+                  {% if form.area_options %}
+                    <label class="place">
+                      <input type="checkbox" name="service_areas" value="whole"{% if "whole" in form.service_areas.value %} checked{% endif %}>
+                      <span>Whole of {{ form.chosen_thana }}</span>
+                    </label>
+                    {% for area in form.area_options %}
+                      <label class="place">
+                        <input type="checkbox" name="service_areas" value="{{ area.pk }}"{% if area.pk|stringformat:"s" in form.service_areas.value %} checked{% endif %}>
+                        <span>{{ area.name_en }}</span>
+                      </label>
+                    {% endfor %}
+                  {% endif %}
+                </div>
+              </div>
+              <p class="group-title">Further away in <span id="district-name">{{ form.chosen_thana.parent|default:"" }}</span></p>
+              <div class="places" id="far-areas">
+                {% for area in form.other_thanas %}
+                  <label class="place">
+                    <input type="checkbox" name="service_areas" value="{{ area.pk }}"{% if area.pk|stringformat:"s" in form.service_areas.value %} checked{% endif %}>
+                    <span>{{ area.name_en }}</span>
+                  </label>
+                {% endfor %}
+              </div>
+            </div>
+            {% include "field_error.html" with errors=form.service_areas.errors %}
+          </fieldset>
+        </div>
+
+        <div class="field">
+          <label for="shop-address">Shop address <span class="optional">(optional)</span></label>
+          <input class="text" id="shop-address" name="shop_address" value="{{ form.shop_address.value|default:'' }}" maxlength="200" autocomplete="off">
+          {% include "field_error.html" with errors=form.shop_address.errors %}
+        </div>
+
+        <fieldset class="field">
+          <legend>How do you know them?</legend>
+          <div class="choices places">
+            {% for value, text in relations %}
+              <label class="place">
+                <input type="radio" name="relation" value="{{ value }}"{% if form.relation.value == value %} checked{% endif %}>
+                <span>{{ text }}</span>
+              </label>
+            {% endfor %}
+          </div>
+          {% include "field_error.html" with errors=form.relation.errors %}
+        </fieldset>
+
+        <button class="search-button add-button">Send</button>
+      </form>
+      <script src="{% static 'js/search.js' %}?v=3"></script>
+      <script src="{% static 'js/add.js' %}?v=2"></script>
+    </div>
+  </main>
+{% endblock %}

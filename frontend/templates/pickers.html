@@ -1,0 +1,26 @@
+{# The location boxes, used by the search form and the "Add a provider" form #}
+<div class="pickers">
+  {% for level in levels %}
+    <div class="picker" data-name="{{ level.name }}" data-heading="{{ level.pattern }}">
+      <div class="picker-box">
+        <input type="text" placeholder="{{ level.placeholder }}" aria-label="{{ level.label }}"
+               autocomplete="off" aria-expanded="true" value="{{ level.selected.name_en }}"
+               {% if not level.options %}disabled{% endif %}>
+      </div>
+
+      <div class="options">
+        <fieldset>
+          <legend>{{ level.heading }}</legend>
+          <div class="places">
+            {% for area in level.options %}
+              <label class="place">
+                <input type="radio" name="{{ level.name }}" value="{{ area.pk }}"{% if area == level.selected %} checked{% endif %}>
+                <span>{{ area.name_en }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+      </div>
+    </div>
+  {% endfor %}
+</div>

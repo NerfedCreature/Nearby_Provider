@@ -44,6 +44,9 @@
         {% if categories %}
           <div><dt>Services</dt><dd>{% for category in categories %}{{ category.name_en }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>
         {% endif %}
+        {% if served %}
+          <div><dt>Service area</dt><dd>{% for area in served %}{{ area.name_en }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>
+        {% endif %}
       </dl>
 
       {# Reports are not built yet #}

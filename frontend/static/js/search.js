@@ -1,7 +1,8 @@
 // Three location boxes: division, then district, then thana.
 // Each box opens a list, filters it while typing and closes after a choice.
-// Without JavaScript the lists stay open and Search reloads the page to fill the next one.
-const form = document.getElementById("where");
+// Without JavaScript the lists stay open and sending the form reloads the page to fill the next one.
+// Used on the search page and on "Add a provider".
+const form = document.querySelector("form[data-areas-url]");
 const pickers = [...form.querySelectorAll(".picker")];
 
 function setOpen(picker, open) {
