@@ -567,6 +567,8 @@ class AddProviderTests(TestCase):
         for response in [self.client.get("/add/"), self.send()]:
             self.assertRedirects(response, "/login/?next=%2Fadd%2F")
         self.assertContains(self.client.get("/login/?next=/add/"), "Log in to add a provider")
+        self.assertContains(self.client.get("/login/?next=/add/"), "menu-add active")
+        self.assertNotContains(self.client.get("/login/?next=/search/"), "menu-add active")
         self.assertFalse(Provider.objects.exists())
 
     def test_saved_as_pending_and_not_public(self):
