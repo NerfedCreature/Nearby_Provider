@@ -15,8 +15,8 @@ from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from .models import Area, Category, LoginCode, PhoneReveal, Provider, ProviderPhone, User
-from .utils import normalize_phone, send_sms, show_phone
+from .models import Area, Category, LoginCode, PhoneReveal, Provider, ProviderPhone, Submission, User
+from .utils import has_hidden_phone, normalize_phone, send_sms, show_phone
 
 FAKE_NUMBER = "+8801000000001"  # 010 numbers are not issued to anyone
 
@@ -535,3 +535,135 @@ class ProviderPageTests(TestCase):
 
     def test_number_format(self):
         self.assertEqual(show_phone("+8801000407722"), "01000-407 722")
+
+
+class AddProviderTests(TestCase):
+    def setUp(self):
+        self.dhaka = Area.objects.create(name_en="Dhaka", level=Area.Level.DIVISION)
+        self.city = Area.objects.create(name_en="Dhaka City", level=Area.Level.DISTRICT, parent=self.dhaka)
+        self.mirpur = Area.objects.create(name_en="Mirpur", level=Area.Level.THANA, parent=self.city)
+        self.uttara = Area.objects.create(name_en="Uttara", level=Area.Level.THANA, parent=self.city)
+        self.blocks = [
+            Area.objects.create(name_en=f"Mirpur {n}", level=Area.Level.AREA, parent=self.mirpur) for n in range(1, 7)
+        ]
+        self.user = User.objects.create_user(email="a@example.com")
+        self.client.force_login(self.user)
+
+    def send(self, **changes):
+        data = {
+            "name": "Test Provider", "phone": "01000-000001",
+            "categories": [Category.objects.get(name_en="Electrician").pk],
+            "division": self.dhaka.pk, "district": self.city.pk, "thana": self.mirpur.pk,
+            "base_area": self.blocks[0].pk, "service_areas": [], "suggested_area": "", "shop_address": "", "relation": "customer",
+        }
+        return self.client.post("/add/", {**data, **changes})
+
+    def test_guest_is_asked_to_log_in(self):
+        self.client.logout()
+        for response in [self.client.get("/add/"), self.send()]:
+            self.assertRedirects(response, "/login/?next=%2Fadd%2F")
+        self.assertContains(self.client.get("/login/?next=/add/"), "Log in to add a provider")
+        self.assertFalse(Provider.objects.exists())
+
+    def test_saved_as_pending_and_not_public(self):
+        self.assertRedirects(self.send(shop_address="Main bazar"), "/add/thanks/")
+        provider = Provider.objects.get()
+        self.assertEqual(provider.status, "pending")
+        self.assertEqual(provider.submitted_by, self.user)
+        self.assertEqual(provider.phones.get().number, FAKE_NUMBER)
+        self.assertEqual(provider.base_area, self.blocks[0])
+        self.assertEqual(list(provider.areas.all()), [self.blocks[0]])
+        self.assertEqual(self.client.get(f"/p/{provider.public_id}/").status_code, 404)
+
+    def served(self):
+        provider = Provider.objects.get()
+        return provider.base_area.name_en, [area.name_en for area in provider.areas.all()]
+
+    def test_based_in_one_area_and_serving_others(self):
+        self.send(service_areas=[self.blocks[1].pk, self.blocks[4].pk, self.uttara.pk])
+        self.assertEqual(self.served(), ("Mirpur 1", ["Mirpur 1", "Mirpur 2", "Mirpur 5", "Uttara"]))
+
+        # Found in both thanas, and the page says where they are based
+        provider = Provider.objects.get()
+        Provider.objects.update(status="published")
+        for thana in [self.mirpur, self.uttara]:
+            query = {"division": self.dhaka.pk, "district": self.city.pk, "thana": thana.pk}
+            response = self.client.get("/search/electrician/results/", query)
+            self.assertEqual(list(response.context["providers"]), [provider])
+        response = self.client.get(f"/p/{provider.public_id}/")
+        self.assertContains(response, "Electrician in Mirpur")
+        self.assertContains(response, "Mirpur 1, Mirpur 2, Mirpur 5, Uttara")
+
+    def test_base_does_not_count_towards_five(self):
+        self.send(service_areas=[b.pk for b in self.blocks])
+        self.assertEqual(len(self.served()[1]), 6)
+
+    def test_whole_thana(self):
+        self.send(service_areas=["whole", self.uttara.pk])
+        self.assertEqual(self.served(), ("Mirpur 1", ["Mirpur", "Uttara"]))
+
+    def test_thana_without_smaller_areas(self):
+        self.send(thana=self.uttara.pk, base_area="", service_areas=[self.mirpur.pk])
+        self.assertEqual(self.served(), ("Uttara", ["Mirpur", "Uttara"]))
+
+    def test_typed_area_keeps_its_place_for_the_admin(self):
+        self.send(base_area="", suggested_area="New Block")
+        provider = Provider.objects.get()
+        self.assertEqual(provider.suggested_area, "New Block, Mirpur, Dhaka City")
+        self.assertFalse(provider.areas.exists())
+        self.assertEqual(provider.base_area, self.mirpur)
+
+    def test_known_number_gives_the_same_answer(self):
+        known = Provider.objects.create(display_name="Known", status="removed")
+        ProviderPhone.objects.create(provider=known, number=FAKE_NUMBER)
+        self.assertRedirects(self.send(), "/add/thanks/")
+        self.assertEqual(Provider.objects.count(), 1)
+        self.assertEqual(Submission.objects.count(), 1)  # counts towards the limit, like a new one
+
+    def test_five_a_day(self):
+        for number in range(1, 6):
+            self.assertRedirects(self.send(phone=f"0100000000{number}"), "/add/thanks/")
+        response = self.send(phone="01000000006", name="Kept Name")
+        self.assertContains(response, "5 providers a day", status_code=429)
+        self.assertContains(response, "Kept Name", status_code=429)
+        self.assertEqual(Provider.objects.count(), 5)
+        Submission.objects.update(created_at=timezone.now() - timedelta(hours=25))
+        self.assertRedirects(self.send(phone="01000000006"), "/add/thanks/")
+
+    def test_wrong_answers_are_refused(self):
+        other = Area.objects.create(name_en="Sector 1", level=Area.Level.AREA, parent=self.uttara)
+        cases = [
+            ("name", {"name": " "}),
+            ("name", {"name": "Karim 01712 345678"}),
+            ("phone", {"phone": "02123456789"}),
+            ("categories", {"categories": []}),
+            ("thana", {"thana": ""}),
+            ("thana", {"district": ""}),
+            ("base_area", {"base_area": ""}),
+            ("base_area", {"base_area": other.pk}),
+            ("service_areas", {"service_areas": [b.pk for b in self.blocks] + [self.uttara.pk]}),
+            ("service_areas", {"service_areas": [other.pk]}),
+            ("suggested_area", {"suggested_area": "call 01712-345678"}),
+            ("shop_address", {"shop_address": "Shop 2, \u09e6\u09e7\u09ed\u09e7\u09e8\u09e9\u09ea\u09eb\u09ec\u09ed\u09ee"}),
+            ("relation", {"relation": ""}),
+        ]
+        for field, change in cases:
+            with self.subTest(change=change):
+                response = self.send(**change)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(list(response.context["form"].errors), [field])
+        self.assertFalse(Provider.objects.exists() or Submission.objects.exists())
+
+    def test_a_mistake_keeps_every_answer(self):
+        response = self.send(phone="123", shop_address="Main bazar", service_areas=[self.blocks[2].pk])
+        self.assertContains(response, 'value="Main bazar"')
+        self.assertContains(response, f'name="base_area" value="{self.blocks[0].pk}" checked')
+        self.assertContains(response, 'value="customer" checked')
+        self.assertContains(response, f'name="service_areas" value="{self.blocks[2].pk}" checked')
+        self.assertEqual(response.context["levels"][2]["selected"], self.mirpur)
+
+    def test_hidden_phone_check_allows_normal_addresses(self):
+        for text in ["House 12, Road 5, Mirpur 10, Dhaka 1216", "Shop 24/7 Electric", ""]:
+            self.assertFalse(has_hidden_phone(text))
+        for text in ["01712345678", "0 1 7 1 2 3 4 5 6 7 8", "+88 (01712) 345-678", "1712345678"]:
+            self.assertTrue(has_hidden_phone(text))

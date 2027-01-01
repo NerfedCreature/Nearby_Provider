@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Thank you - Nearby Provider{% endblock %}
+
+{% block content %}
+  <main class="search no-results">
+    <div class="container">
+      <div class="empty">
+        <h1>Thank you!</h1>
+        <p class="thanks-text">We will call the number and ask before it goes on the site.</p>
+        <div class="results-actions">
+          <a class="outline-button" href="{% url 'search' %}">Search</a>
+          <a class="yellow-button" href="{% url 'add' %}">Add another</a>
+        </div>
+      </div>
+    </div>
+  </main>
+{% endblock %}

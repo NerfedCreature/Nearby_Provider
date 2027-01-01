@@ -20,6 +20,12 @@ def normalize_phone(text):
     return "+88" + match.group(1) if match else None
 
 
+def has_hidden_phone(text):
+    """True if the text contains something like a phone number, also when split up as in "01712, 345-678"."""
+    joined = "".join(str(int(c)) if c.isdecimal() else c for c in text if c.isalnum())
+    return re.search(r"[0-9]{9}", joined) is not None
+
+
 def show_phone(number):
     """Turn +8801712345678 into 01712-345 678, as in the design."""
     local = number.removeprefix("+88")

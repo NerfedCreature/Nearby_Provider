@@ -133,6 +133,8 @@ class Provider(models.Model):
     display_name = models.CharField(max_length=100)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True)
     categories = models.ManyToManyField(Category, related_name="providers")
+    # Where they are based. Search uses "areas": every place they serve, the base included.
+    base_area = models.ForeignKey(Area, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
     areas = models.ManyToManyField(Area, related_name="providers", blank=True)
     shop_address = models.CharField(max_length=200, blank=True)
     # Typed by a contributor in "Area not listed". Never show it publicly.
@@ -172,6 +174,15 @@ class ProviderPhone(models.Model):
     def __str__(self):
         # No number here: __str__ ends up in logs and error messages.
         return f"Phone {self.pk} of provider {self.provider_id}"
+
+
+class Submission(models.Model):
+    """One use of the "Add a provider" form. Counts towards the daily limit, also when the number was already known."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["user", "created_at"])]
 
 
 class VerificationLog(models.Model):

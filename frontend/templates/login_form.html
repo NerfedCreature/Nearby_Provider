@@ -1,6 +1,6 @@
 {% load static %}
 {# Used in the pop-up on every page and on /login/. "here" comes from base.html #}
-<h2 id="login-title">Log in to see phone numbers</h2>
+<h2 id="login-title">Log in to {% if adding %}add a provider{% else %}see phone numbers{% endif %}</h2>
 
 <form method="post" action="{% url 'google_start' %}">
   {% csrf_token %}
@@ -17,4 +17,4 @@
   <button class="login-submit">Send me a code</button>
 </form>
 
-<p class="login-note">After you log in, you return to {% if area %}this list{% else %}the page you were on{% endif %}.</p>
+<p class="login-note">After you log in, {% if adding %}you can add a provider{% elif area %}you return to this list{% else %}you return to the page you were on{% endif %}.</p>

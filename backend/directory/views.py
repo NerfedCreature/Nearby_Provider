@@ -8,6 +8,7 @@ from django.utils.text import slugify
 from django.views.decorators.cache import never_cache
 
 from . import services
+from .forms import AddProviderForm
 from .models import Area, Category, Provider
 from .utils import client_ip, show_phone
 
@@ -121,7 +122,8 @@ def provider_details(request, provider):
     # The service the visitor searched for, or else the first one
     card = next((c for c in cards if c["slug"] == request.GET.get("service")), cards[0] if cards else None)
 
-    place = provider.areas.select_related("parent").first()
+    served = list(provider.areas.select_related("parent"))
+    place = provider.base_area or (served[0] if served else None)
     if place and place.level == Area.Level.AREA:
         place = place.parent  # "Mirpur" reads better than "Mirpur 11"
 
@@ -144,6 +146,7 @@ def provider_details(request, provider):
         "categories": categories,
         "card": card,
         "place": place,
+        "served": served,
         "back_url": back_url,
         "back_text": back_text,
         "query": request.GET.urlencode(),
@@ -174,3 +177,31 @@ def reveal(request, public_id):
     except services.RevealError as error:
         return render(request, "provider.html", {**details, "error": str(error)}, status=429)
     return render(request, "provider.html", {**details, "number": number, "number_text": show_phone(number)})
+
+
+def add_provider(request):
+    if not request.user.is_authenticated:
+        return redirect(reverse("login") + "?" + urlencode({"next": reverse("add")}))
+
+    levels = location_levels(request.POST)
+    form = AddProviderForm(request.POST or None, thana=levels[-1]["selected"])
+    status = 200
+    if form.is_valid():
+        try:
+            services.submit_provider(request.user, form.cleaned_data)
+            return redirect("add_thanks")
+        except services.SubmitError as error:
+            form.add_error(None, str(error))
+            status = 429
+    return render(request, "add.html", {
+        "page": "add",
+        "form": form,
+        "levels": levels,
+        "cards": service_cards(),
+        "relations": Provider.Relation.choices,
+    }, status=status)
+
+
+def add_thanks(request):
+    """The same page for a new provider and for one we already had."""
+    return render(request, "add_thanks.html", {"page": "add"})

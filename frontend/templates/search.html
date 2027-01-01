@@ -23,41 +23,17 @@
       </nav>
 
       {% if chosen %}
-        <form class="where" id="where" method="get" action="{% url 'results' chosen.slug %}"
+        <form class="where" method="get" action="{% url 'results' chosen.slug %}"
               data-areas-url="{% url 'areas' %}">
           <p class="question">Where do you need {{ chosen.phrase }}?</p>
 
           <div class="where-row">
-            <div class="pickers">
-              {% for level in levels %}
-                <div class="picker" data-name="{{ level.name }}" data-heading="{{ level.pattern }}">
-                  <div class="picker-box">
-                    <input type="text" placeholder="{{ level.placeholder }}" aria-label="{{ level.label }}"
-                           autocomplete="off" aria-expanded="true" value="{{ level.selected.name_en }}"
-                           {% if not level.options %}disabled{% endif %}>
-                  </div>
-
-                  <div class="options">
-                    <fieldset>
-                      <legend>{{ level.heading }}</legend>
-                      <div class="places">
-                        {% for area in level.options %}
-                          <label class="place">
-                            <input type="radio" name="{{ level.name }}" value="{{ area.pk }}"{% if area == level.selected %} checked{% endif %}>
-                            <span>{{ area.name_en }}</span>
-                          </label>
-                        {% endfor %}
-                      </div>
-                    </fieldset>
-                  </div>
-                </div>
-              {% endfor %}
-            </div>
+            {% include "pickers.html" %}
 
             <button class="search-button" type="submit">Search</button>
           </div>
         </form>
-        <script src="{% static 'js/search.js' %}?v=2"></script>
+        <script src="{% static 'js/search.js' %}?v=3"></script>
       {% else %}
         <p class="hint">Pick a service, then choose your location.</p>
       {% endif %}

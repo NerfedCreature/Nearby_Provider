@@ -36,7 +36,7 @@ EXTRA_CITY_AREAS = ["Bashundhara", "Farmgate", "Old Dhaka"]
 
 # Smaller areas inside a Dhaka city thana
 NEIGHBOURHOODS = {
-    "Mirpur": ["Mirpur 2", "Mirpur 10", "Mirpur 11", "Kazipara", "Shewrapara"],
+    "Mirpur": ["Mirpur 1", "Mirpur 2", "Mirpur 10", "Mirpur 11", "Kazipara", "Shewrapara"],
     "Pallabi": ["Mirpur 12"],
 }
 
