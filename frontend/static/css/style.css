@@ -148,6 +148,7 @@ main { flex: 1; }
 .ac          { background: #3db8a5; }
 .water       { background: #1f4e9e; color: white; }
 .cleaner     { background: var(--dark); color: var(--yellow); }
+.emergency   { background: white; color: #d41919; }
 
 /* 4. How numbers work */
 .how { flex: 1; background: var(--green); color: white; }
@@ -182,7 +183,9 @@ main { flex: 1; }
 /* Search page */
 .search { background: var(--pale); padding: 40px 0 64px; }
 .search h1 { font-size: 64px; font-weight: 800; line-height: 68px; margin-bottom: 28px; }
-.search .cards { padding: 0; }
+.search .cards { padding: 0; grid-template-columns: repeat(7, 1fr); }
+.search .card { padding: 16px; font-size: 22px; line-height: 26px; }
+.emergency img { width: 96px; height: 96px; }
 .search .container > .cards { max-width: none; }
 .card.selected { outline: 6px solid var(--dark); outline-offset: -1px; }
 
@@ -303,6 +306,14 @@ main { flex: 1; }
   transform: rotate(45deg);
 }
 .results a:hover { padding: 0 12px; background: white; }
+
+/* Emergency contacts */
+.contacts { margin-top: 36px; border-top: 2px solid var(--dark); list-style: none; }
+.contacts li { display: flex; align-items: center; gap: 24px; min-height: 92px; padding: 12px 0; border-bottom: 2px solid var(--dark); }
+.contact-name { flex: 1; min-width: 0; }
+.contact-name h2 { font-size: 26px; font-weight: 700; line-height: 32px; }
+.contact-name p { font-size: 18px; line-height: 26px; }
+.contact-number { font-size: 36px; font-weight: 800; line-height: 40px; white-space: nowrap; }
 
 /* No results: a big message in the middle of the space that is left */
 .no-results { display: flex; }
@@ -473,6 +484,10 @@ dialog.login-box { position: fixed; max-height: calc(100% - 32px); overflow-y: a
   .facts { gap: 24px; }
 }
 
+/* Seven cards in one row need smaller text, and two rows on tablets */
+@media (max-width: 1295px) { .search .card { font-size: 20px; line-height: 24px; } }
+@media (max-width: 1150px) { .search .cards { grid-template-columns: repeat(4, 1fr); } }
+
 /* Tablet and phone: the menu goes behind a button */
 @media (max-width: 999px) {
   .navbar { height: auto; min-height: 72px; flex-wrap: wrap; justify-content: flex-start; column-gap: 12px; }
@@ -525,6 +540,14 @@ dialog.login-box { position: fixed; max-height: calc(100% - 32px); overflow-y: a
 
   .cards { grid-template-columns: repeat(2, 1fr); gap: 12px; }
   .card { height: 172px; padding: 14px; font-size: 20px; }
+  .search .cards { grid-template-columns: repeat(2, 1fr); }
+  .search .emergency { grid-column: span 2; }
+
+  .contacts { margin-top: 24px; }
+  .contacts li { flex-wrap: wrap; gap: 4px 16px; padding: 16px 0; }
+  .contact-name { flex-basis: 100%; }
+  .contact-name h2 { font-size: 20px; line-height: 26px; }
+  .contact-number { flex: 1; font-size: 28px; }
   .columns { grid-template-columns: 1fr; padding-top: 32px; padding-bottom: 32px; }
   .columns h2 { font-size: 24px; }
   .columns p { font-size: 18px; line-height: 26px; }

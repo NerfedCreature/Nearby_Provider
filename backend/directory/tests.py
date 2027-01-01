@@ -8,6 +8,7 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 from django.contrib.admin.models import LogEntry
+from django.contrib.auth.models import Permission
 from django.core import mail
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError, call_command
@@ -18,7 +19,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django_otp import DEVICE_ID_SESSION_KEY
 
-from .models import Area, Category, LoginCode, PhoneReveal, Provider, ProviderPhone, Submission, User
+from .models import Area, Category, EmergencyContact, LoginCode, PhoneReveal, Provider, ProviderPhone, Submission, User
 from .utils import has_hidden_phone, normalize_phone, send_sms, show_phone
 
 FAKE_NUMBER = "+8801000000001"  # 010 numbers are not issued to anyone
@@ -721,7 +722,7 @@ class AdminTests(TestCase):
         self.assertEqual(self.client.get("/admin/").status_code, 200)
 
     def test_every_list_and_add_page_opens(self):
-        for model in ["user", "category", "area", "provider"]:
+        for model in ["user", "category", "area", "provider", "emergencycontact"]:
             for page in ["changelist", "add"]:
                 with self.subTest(model=model, page=page):
                     response = self.client.get(reverse(f"admin:directory_{model}_{page}"))
@@ -774,6 +775,21 @@ class AdminTests(TestCase):
                 self.assertRedirects(self.edit(**changes), "/admin/directory/provider/")
                 self.assertEqual(self.status(), after)
 
+    def test_only_superusers_manage_emergency_contacts(self):
+        url = "/admin/directory/emergencycontact/add/"
+        data = {"name": "Test line", "number": "000", "details": "", "position": 10, "is_active": "on"}
+        self.client.post(url, data)
+        self.assertEqual(EmergencyContact.objects.count(), 1)
+
+        # Another admin is refused, even with every permission
+        helper = User.objects.create_user(email="helper@example.com", is_staff=True)
+        helper.user_permissions.set(Permission.objects.all())
+        self.admin, self.device = helper, helper.staticdevice_set.create(name="Test")
+        self.log_in()
+        self.assertEqual(self.client.get("/admin/directory/provider/").status_code, 200)
+        self.assertEqual(self.client.get("/admin/directory/emergencycontact/").status_code, 403)
+        self.assertEqual(self.client.post(url, data).status_code, 403)
+
     def test_suspend(self):
         Provider.objects.update(status="published")
         self.client.post("/admin/directory/provider/", {"action": "suspend", "_selected_action": [self.provider.pk]})
@@ -784,3 +800,35 @@ class AdminTests(TestCase):
         self.assertNotContains(self.client.get("/admin/directory/provider/"), "000000002")
         for entry in LogEntry.objects.all():
             self.assertNotIn("00000", entry.change_message + entry.object_repr)
+
+
+class EmergencyTests(TestCase):
+    URL = "/search/emergency-contacts/"
+
+    def test_guests_see_numbers_in_order(self):
+        EmergencyContact.objects.create(name="Second", number="02-0000 0000", position=2)
+        EmergencyContact.objects.create(name="First", number="000", details="Free, 24 hours", position=1)
+        EmergencyContact.objects.create(name="Hidden", number="001", is_active=False)
+        response = self.client.get(self.URL)
+        self.assertEqual([contact.name for contact in response.context["contacts"]], ["First", "Second"])
+        self.assertContains(response, "Free, 24 hours")
+        self.assertContains(response, 'href="tel:000"')
+        self.assertContains(response, 'href="tel:0200000000"')
+
+    def test_never_loads_provider_numbers(self):
+        with CaptureQueriesContext(connection) as queries:
+            self.assertContains(self.client.get(self.URL), "No emergency contacts have been added yet")
+        self.assertFalse([q for q in queries if "provider" in q["sql"]])
+
+    def test_card_is_on_the_search_page_only(self):
+        self.assertContains(self.client.get("/search/"), self.URL)
+        self.assertNotContains(self.client.get("/search/plumber/"), self.URL)
+        self.client.force_login(User.objects.create_user(email="a@example.com"))
+        self.assertNotContains(self.client.get("/add/"), "Emergency")
+
+    def test_number_check(self):
+        for number in ["999", "16263", "02-12345678", "+880 2 12345678"]:
+            EmergencyContact(name="Test", number=number).full_clean()
+        for number in ["9", "call 999", "999;1", "<b>999</b>"]:
+            with self.assertRaises(ValidationError):
+                EmergencyContact(name="Test", number=number).full_clean()

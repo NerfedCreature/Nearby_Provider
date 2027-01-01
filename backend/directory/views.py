@@ -9,7 +9,7 @@ from django.views.decorators.cache import never_cache
 
 from . import services
 from .forms import AddProviderForm
-from .models import Area, Category, Provider
+from .models import Area, Category, EmergencyContact, Provider
 from .utils import client_ip, show_phone
 
 # Card colour and icon name, the words for "Where do you need ...?", the results title
@@ -92,6 +92,12 @@ def search(request, service=None):
         "chosen": find_card(cards, service) if service else None,
         "levels": location_levels(request.GET),
     })
+
+
+def emergency(request):
+    """Official numbers, open to everyone. They have their own table, apart from the providers' numbers."""
+    contacts = EmergencyContact.objects.filter(is_active=True)
+    return render(request, "emergency.html", {"page": "search", "contacts": contacts})
 
 
 def results(request, service):
