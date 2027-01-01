@@ -6,8 +6,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Nearby Provider{% endblock %}</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=16">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=19">
   <script src="{% static 'js/login.js' %}?v=1" defer></script>
+  <script src="{% static 'js/language.js' %}?v=1" defer></script>
 </head>
 <body>
 {# Where to return after logging in or out #}
@@ -26,7 +27,9 @@
     <nav class="menu">
       <a {% if page == "home" %}class="active"{% endif %} href="{% url 'landing' %}">Home</a>
       <a {% if page == "search" %}class="active"{% endif %} href="{% url 'search' %}">Search</a>
-      <a {% if page == "add" %}class="active"{% endif %} href="{% url 'add' %}">Add a provider</a>
+      {# Guests see the login page first, so the button is also filled there #}
+      {% url 'add' as add_url %}
+      <a class="menu-add{% if page == "add" or next == add_url %} active{% endif %}" href="{{ add_url }}">Add a provider</a>
       {% if user.is_authenticated %}
         <form class="menu-logout" method="post" action="{% url 'logout' %}">
           {% csrf_token %}
@@ -39,9 +42,9 @@
     </nav>
 
     <div class="actions">
-      <div class="language">
-        <button type="button" class="active" aria-label="English"><span class="long">English</span><span class="short">EN</span></button>
-        <button type="button" lang="bn">বাংলা</button>
+      <div class="language" role="group" aria-label="Language">
+        <button type="button" aria-pressed="true" aria-label="English"><span class="long">English</span><span class="short">EN</span></button>
+        <button type="button" aria-pressed="false" lang="bn">বাংলা</button>
       </div>
       {% if user.is_authenticated %}
         <form method="post" action="{% url 'logout' %}">

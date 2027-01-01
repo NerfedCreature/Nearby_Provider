@@ -64,19 +64,65 @@ main { flex: 1; }
 }
 
 .menu { gap: 6px; font-size: 18px; font-weight: 600; }
-.menu a { padding: 0 16px; line-height: 44px; border-radius: 12px; }
-.menu .active { background: var(--pale); }
+.menu a { position: relative; isolation: isolate; padding: 0 16px; line-height: 44px; border-radius: 12px; }
+
+/* The box behind the link of the current page */
+.menu .active::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 12px; background: var(--pale); }
+
+/* Add a provider: outlined, and filled while on that page */
+.menu .menu-add { box-shadow: inset 0 0 0 2px var(--dark); }
+.menu .menu-add.active { color: white; }
+.menu .menu-add.active::before { background: var(--dark); }
+
+/* Slide that box from the old page's link to the new one. Browsers that cannot do this just switch. */
+@media (min-width: 1000px) and (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+
+  .menu .active::before { view-transition-name: menu-box; }
+  .menu a:nth-of-type(1) { view-transition-name: menu-1; }
+  .menu a:nth-of-type(2) { view-transition-name: menu-2; }
+  .menu a:nth-of-type(3) { view-transition-name: menu-3; }
+
+  /* The rest of the page changes at once, without a fade */
+  ::view-transition-old(root) { display: none; }
+  ::view-transition-new(root) { animation: none; }
+
+  /* The box stretches to the new width, and the words stay above it */
+  ::view-transition-old(menu-box),
+  ::view-transition-new(menu-box) { height: 100%; }
+  ::view-transition-group(menu-1),
+  ::view-transition-group(menu-2),
+  ::view-transition-group(menu-3) { z-index: 1; }
+}
 
 .actions { gap: 14px; }
 
 .language {
-  display: flex;
-  padding: 4px;
+  --edge: 4px;
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: var(--edge);
   border-radius: 12px;
   background: var(--pale);
 }
 
+/* The dark box that slides under the chosen language */
+.language::before {
+  content: "";
+  position: absolute;
+  top: var(--edge);
+  bottom: var(--edge);
+  left: var(--edge);
+  width: calc(50% - var(--edge));
+  border-radius: 9px;
+  background: var(--dark);
+  transition: transform 0.25s ease;
+}
+.language:has([lang="bn"][aria-pressed="true"])::before { transform: translateX(100%); }
+
 .language button {
+  position: relative;
   height: 40px;
   padding: 0 14px;
   border: 0;
@@ -85,9 +131,11 @@ main { flex: 1; }
   color: var(--dark);
   font: 600 18px "Anek Bangla", sans-serif;
   cursor: pointer;
+  transition: color 0.25s ease;
 }
 
-.language .active { background: var(--dark); color: white; }
+.language [aria-pressed="true"] { color: white; }
+.language button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 
 .login,
 .find {
@@ -526,7 +574,7 @@ dialog.login-box { position: fixed; max-height: calc(100% - 32px); overflow-y: a
   .navbar { column-gap: 8px; }
   .logo { gap: 6px; font-size: 17px; }
   .logo img { height: 24px; width: auto; }
-  .language { padding: 3px; }
+  .language { --edge: 3px; }
   .language button { height: 32px; padding: 0 8px; font-size: 15px; }
   .language .long { display: none; }
   .language .short { display: inline; }
