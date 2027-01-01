@@ -1,3 +1,4 @@
+from django.contrib import admin
 from django.shortcuts import render
 from django.urls import path
 
@@ -9,6 +10,7 @@ def landing(request):
 
 
 urlpatterns = [
+    path("admin/", admin.site.urls),
     path("", landing, name="landing"),
     path("areas/", views.areas, name="areas"),
     path("search/", views.search, name="search"),

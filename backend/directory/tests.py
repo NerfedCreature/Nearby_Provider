@@ -7,13 +7,16 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
+from django.contrib.admin.models import LogEntry
 from django.core import mail
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError, call_command
 from django.db import IntegrityError, connection, transaction
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from django.utils import timezone
+from django_otp import DEVICE_ID_SESSION_KEY
 
 from .models import Area, Category, LoginCode, PhoneReveal, Provider, ProviderPhone, Submission, User
 from .utils import has_hidden_phone, normalize_phone, send_sms, show_phone
@@ -667,3 +670,117 @@ class AddProviderTests(TestCase):
             self.assertFalse(has_hidden_phone(text))
         for text in ["01712345678", "0 1 7 1 2 3 4 5 6 7 8", "+88 (01712) 345-678", "1712345678"]:
             self.assertTrue(has_hidden_phone(text))
+
+
+# The quick hasher keeps these tests fast. Real passwords use the strong default.
+@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
+class AdminTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser(email="admin@example.com", password="test-pass-123")
+        self.device = self.admin.staticdevice_set.create(name="Test")
+        dhaka = Area.objects.create(name_en="Dhaka", level=Area.Level.DIVISION)
+        self.area = Area.objects.create(name_en="Dhaka City", level=Area.Level.DISTRICT, parent=dhaka)
+        self.category = Category.objects.get(name_en="Electrician")
+        self.provider = Provider.objects.create(display_name="Test Provider")
+        self.provider.categories.add(self.category)
+        self.provider.areas.add(self.area)
+        self.phone = ProviderPhone.objects.create(provider=self.provider, number=FAKE_NUMBER, is_primary=True)
+        self.url = f"/admin/directory/provider/{self.provider.pk}/change/"
+        self.log_in()
+
+    def log_in(self):
+        self.client.force_login(self.admin)
+        session = self.client.session
+        session[DEVICE_ID_SESSION_KEY] = self.device.persistent_id
+        session.save()
+
+    def status(self):
+        self.provider.refresh_from_db()
+        return self.provider.status
+
+    def edit(self, **changes):
+        data = {
+            "status": self.status(), "display_name": "Test Provider", "categories": [self.category.pk], "base_area": "",
+            "areas": [self.area.pk], "shop_address": "", "relation": "",
+            "phones-TOTAL_FORMS": 1, "phones-INITIAL_FORMS": 1, "phones-MIN_NUM_FORMS": 1, "phones-MAX_NUM_FORMS": 1000,
+            "phones-0-id": self.phone.pk, "phones-0-provider": self.provider.pk,
+            "phones-0-number": FAKE_NUMBER, "phones-0-is_primary": "on",
+        }
+        return self.client.post(self.url, {**data, **changes})
+
+    def test_password_alone_is_not_enough(self):
+        self.client.logout()
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get("/admin/").status_code, 302)
+        login = {"username": "admin@example.com", "password": "test-pass-123"}
+        self.client.logout()
+        self.client.post("/admin/login/", login)
+        self.assertEqual(self.client.get("/admin/").status_code, 302)
+        self.device.token_set.create(token="abc123")
+        self.client.post("/admin/login/", {**login, "otp_device": self.device.persistent_id, "otp_token": "abc123"})
+        self.assertEqual(self.client.get("/admin/").status_code, 200)
+
+    def test_every_list_and_add_page_opens(self):
+        for model in ["user", "category", "area", "provider"]:
+            for page in ["changelist", "add"]:
+                with self.subTest(model=model, page=page):
+                    response = self.client.get(reverse(f"admin:directory_{model}_{page}"))
+                    self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.client.get(f"/admin/directory/user/{self.admin.pk}/change/").status_code, 200)
+        self.assertContains(self.client.get(self.url), "only after you called")
+
+    def test_admin_can_add_a_user(self):
+        self.client.post("/admin/directory/user/add/", {
+            "name": "", "email": "new@example.com", "phone": "", "usable_password": "true",
+            "password1": "long-test-pass-9", "password2": "long-test-pass-9",
+        })
+        self.assertTrue(User.objects.get(email="new@example.com").check_password("long-test-pass-9"))
+
+    def test_publishing_by_hand(self):
+        self.assertRedirects(self.edit(status="published"), "/admin/directory/provider/")
+        self.assertEqual(self.status(), "published")
+        self.assertEqual(self.provider.verified_by, self.admin)
+        self.assertTrue(self.provider.verified_at and self.provider.consent_at)
+        self.assertEqual(self.client.get(f"/p/{self.provider.public_id}/").status_code, 200)
+
+        self.edit(status="removed")
+        self.assertEqual(self.status(), "removed")
+        self.assertIsNone(self.provider.consent_at)
+        self.assertEqual(self.client.get(f"/p/{self.provider.public_id}/").status_code, 404)
+
+    def test_no_publishing_without_area_service_or_number(self):
+        for changes, message in [
+            ({"areas": []}, "needs at least one service area"),
+            ({"categories": []}, "This field is required"),
+            ({"phones-0-DELETE": "on"}, "Please submit at least 1 form"),
+        ]:
+            with self.subTest(changes=changes):
+                self.assertContains(self.edit(status="published", **changes), message)
+                self.assertEqual(self.status(), "pending")
+
+    def test_publishing_with_a_corrected_name(self):
+        self.edit(status="published", display_name="Right Name")
+        self.assertEqual(self.status(), "published")
+
+    def test_new_name_or_number_goes_back_to_pending(self):
+        for changes, after in [
+            ({"shop_address": "New address"}, "published"),
+            ({"phones-0-number": "01000-000 001"}, "published"),  # the same number, written differently
+            ({"display_name": "New Name"}, "pending"),
+            ({"display_name": "New Name", "phones-0-number": "01000000002"}, "pending"),
+        ]:
+            with self.subTest(changes=changes):
+                Provider.objects.update(status="published")
+                self.assertRedirects(self.edit(**changes), "/admin/directory/provider/")
+                self.assertEqual(self.status(), after)
+
+    def test_suspend(self):
+        Provider.objects.update(status="published")
+        self.client.post("/admin/directory/provider/", {"action": "suspend", "_selected_action": [self.provider.pk]})
+        self.assertEqual(self.status(), "suspended")
+
+    def test_numbers_stay_out_of_lists_and_logs(self):
+        self.edit(**{"phones-0-number": "01000000002"})
+        self.assertNotContains(self.client.get("/admin/directory/provider/"), "000000002")
+        for entry in LogEntry.objects.all():
+            self.assertNotIn("00000", entry.change_message + entry.object_repr)

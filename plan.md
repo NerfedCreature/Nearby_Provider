@@ -29,7 +29,7 @@ This site will be deployed for public welfare. The GitHub repository stays priva
 
 1. The server never sends a phone number to a guest, in any page, JSON response, error message or log.
 2. Public pages start from the `published()` query. They never load `ProviderPhone`.
-3. A provider becomes public only after an admin records a call with consent and at least one service area.
+3. A provider becomes public only when an admin sets it to Published, after phoning them and hearing that they agree. It needs at least one service area and a number.
 4. Changing a published provider's name or number sends it back to `pending`.
 5. A duplicate submission shows the same thank-you message as a new one.
 6. Text typed by contributors in "Area not listed" is never shown publicly.
@@ -43,7 +43,7 @@ This site will be deployed for public welfare. The GitHub repository stays priva
 | Order | Branch | Covers |
 | --- | --- | --- |
 | 1 | `feature/models` | Phase 1: project app, `User`, models, `load_areas` |
-| 2 | `feature/admin-verification` | Phase 1: admin, django-otp, call log |
+| 2 | `feature/admin-verification` | Phase 1: admin, django-otp, setting the status by hand |
 | 3 | `feature/search` | Phase 1: search, provider page, dropdowns |
 | 4 | `feature/login` | Phase 1: phone, Google and email login |
 | 5 | `feature/reveal-number` | Phase 1: reveal with limits |
@@ -135,7 +135,6 @@ Anyone can remove their own listing by entering a code sent to the listed number
 | Area | name_en, name_bn, level (division, district, thana, area), parent, is_active |
 | Provider | public_id (random UUID), display_name, status, categories, base_area, areas (every place served, base included), shop_address, suggested_area, relation, submitted_by, verified_by, verified_at, consent_at, created_at, updated_at |
 | ProviderPhone | provider, number (unique), is_primary |
-| VerificationLog | provider, admin, outcome, consent_given, note, created_at |
 | Submission | user, created_at (counts form uses for the daily limit) |
 | PhoneReveal | user, provider, ip, created_at |
 | Report | provider, user, reason, resolved, created_at |
@@ -223,14 +222,14 @@ Do this before the phases below. It is a simple, beginner-friendly page only, wi
 
 - [x] Project `config`, app `directory`, custom `User`, first migration.
 - [x] Remaining models, and `load_areas` for a CSV with `division,district,thana,area`.
-- [ ] Admin with django-otp. Run `addstatictoken` for the first admin before enforcing codes, to avoid a lockout.
+- [x] Admin with django-otp. Run `addstatictoken` for the first admin before enforcing codes, to avoid a lockout.
 - [x] Search, provider page and dropdown JavaScript.
 - [ ] Order the results as described in "Search". They are alphabetical for now.
 - [x] Login by phone code, Google or email. With `DEBUG` on, print codes instead of sending them. Block staff from this login.
 - [x] Decide how Google and email login work: our own code in `directory/services.py`, with an emailed code and no password.
 - [x] Reveal, with the user row locked by `select_for_update`. Built in `feature/search`.
 - [x] Contribution form.
-- [ ] Admin call log that sets the status and enforces consent.
+- [x] Admins call by phone and set the status by hand. Calls are not recorded. Publishing saves who did it and when (`verified_by`, `verified_at`, `consent_at`).
 - [ ] Reports, owner removal, and `purge_old` for unconsented entries older than 30 days.
 - [ ] Tests for every rule in "Rules that must never break".
 
